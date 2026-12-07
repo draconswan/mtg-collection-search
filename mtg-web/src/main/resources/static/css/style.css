@@ -10,6 +10,7 @@
 body {
     padding-top: 70px;
 }
+
 /* ---------------------------------------------
    GRID & COLUMN LAYOUT
 --------------------------------------------- */
@@ -90,7 +91,7 @@ body {
     border: 2px solid #5c4422;
     border-radius: 12px;
     padding: 2rem;
-    box-shadow: 0 0 20px rgba(0,0,0,0.3);
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
     max-width: 800px;
     margin: 2rem auto;
 }
@@ -129,7 +130,7 @@ body {
     background: linear-gradient(to bottom right, #fdf6e3, #e0d8b0);
     border: 3px solid #5c4422;
     border-radius: 16px;
-    box-shadow: 0 0 30px rgba(0,0,0,0.4);
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.4);
     max-width: 600px;
     margin: 3rem auto;
     padding: 1.5rem;
@@ -183,19 +184,19 @@ body {
 /* ---------------------------------------------
    CARD PREVIEW TOOLTIP
 --------------------------------------------- */
-#card-preview {
-    position: fixed;
-    pointer-events: none;
-    display: none;
-    opacity: 0;
-    transition: opacity 0.15s ease-in-out;
-    z-index: 9999;
-}
+/*#card-preview {*/
+/*    position: fixed;*/
+/*    pointer-events: none;*/
+/*    display: none;*/
+/*    opacity: 0;*/
+/*    transition: opacity 0.15s ease-in-out;*/
+/*    z-index: 9999;*/
+/*}*/
 
-#card-preview.visible {
-    display: block;
-    opacity: 1;
-}
+/*#card-preview.visible {*/
+/*    display: block;*/
+/*    opacity: 1;*/
+/*}*/
 
 #card-preview img {
     max-width: 200px;
@@ -203,6 +204,7 @@ body {
     display: block;
     border-radius: 6px;
 }
+
 /* ---------------------------------------------
    RARITY BADGES
 --------------------------------------------- */
@@ -255,11 +257,44 @@ table.collapsed tbody {
     gap: 0.5rem;
 }
 
-.card-col-checkbox {
-    width: 28px;
-    flex-shrink: 0;
-    display: flex;
+.tri-check-visual {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid #666;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: bold;
+    user-select: none;
+    background: white;
+}
+
+.tri-check-none {
+    background: white;
+}
+
+.tri-check-owned {
+    background: #c8f7c5;
+}
+
+.tri-check-visual.tri-check-owned::before {
+    content: "✓";
+}
+
+.tri-check-proxy {
+    background: #ffe08a;
+}
+
+.tri-check-visual.tri-check-proxy::before {
+    content: "P";
+}
+
+.card-col-checkbox {
+    display: flex;
+    align-items: center;
 }
 
 .card-col-name {
@@ -267,9 +302,33 @@ table.collapsed tbody {
     min-width: 0;
 }
 
+.card-link,
+.card-link:visited,
+.card-link:active {
+    text-decoration: none;
+    color: inherit;
+}
+
+.card-link:hover {
+    text-decoration: underline;
+}
+
 .card-col-qty {
-    width: 70px;
+    width: 20px;
     flex-shrink: 0;
+    text-align: right;
+}
+
+.card-col-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+}
+
+.btn-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .card-col-delete {
@@ -280,8 +339,7 @@ table.collapsed tbody {
 }
 
 .type-columns {
-    column-count: 2;
-    column-gap: 2rem;
+    column-count: 3;
 }
 
 .type-columns > div {
@@ -298,6 +356,18 @@ table.collapsed tbody {
     width: 100%;
 }
 
+.card-actions-trigger {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 10px;
+    line-height: 1;
+}
+
 /* Mobile fallback */
 @media (max-width: 768px) {
     .deck-columns {
@@ -309,6 +379,13 @@ table.collapsed tbody {
     background-color: #fafafa;
     font-size: 1.2rem;
 }
+
 .mana-symbol {
     font-family: 'Mana', sans-serif;
+}
+
+@media (min-width: 1600px) {
+    .container{
+        max-width: 1552px;
+    }
 }

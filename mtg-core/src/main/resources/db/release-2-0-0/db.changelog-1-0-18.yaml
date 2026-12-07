@@ -1,0 +1,104 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2-0-0-000-preflight-checks
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/000-preflight-checks.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-010-create-card-oracle
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/010-create-card-oracle.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-020-create-card-printing
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/020-create-card-printing.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-030-migrate-card-data
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/030-migrate-card-data.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-040-update-user-card-collection
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/040-update-user-card-collection.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-050-create-deck-contents
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/050-create-deck-contents.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-060-migrate-deck-contents
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/060-migrate-deck-contents.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-070-create-deck-commanders
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/070-create-deck-commanders.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-080-create-land-cycle-tables
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/080-create-land-cycle-tables.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-090-migrate-land-cycles
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/090-migrate-land-cycles.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-100-drop-old-tables
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/100-drop-old-tables.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-110-add-indexes
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/110-add-indexes.sql
+            relativeToChangelogFile: true
+
+  - changeSet:
+      id: 2-0-0-120-final-cleanup
+      author: daniel
+      changes:
+        - sqlFile:
+            path: db/release-2-0-0/changeset/120-final-cleanup.sql
+            relativeToChangelogFile: true

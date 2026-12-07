@@ -7,7 +7,8 @@ public enum DeckZone {
     COMMAND_ZONE("Command Zone"),
     MAINBOARD("Mainboard"),
     SIDEBOARD("Sideboard"),
-    COMPANION_ZONE("Companion");
+    COMPANION_ZONE("Companion"),
+    MAYBE_ZONE("Maybeboard");
 
     private final String displayName;
 

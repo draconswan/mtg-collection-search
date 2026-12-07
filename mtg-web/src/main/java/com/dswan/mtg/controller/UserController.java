@@ -48,7 +48,7 @@ public class UserController {
                         d.id(),
                         d.name(),
                         d.type(),
-                        d.totalCards(),
+                        d.zoneCounts(),
                         d.checkedCount(),
                         d.proxyCount(),
                         d.deckColors(),

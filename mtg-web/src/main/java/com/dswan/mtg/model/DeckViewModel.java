@@ -6,11 +6,9 @@ import com.dswan.mtg.domain.model.DeckStateForm;
 import com.dswan.mtg.util.DeckProcessingUtil;
 import lombok.Data;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 @Data
 public class DeckViewModel {
@@ -18,6 +16,7 @@ public class DeckViewModel {
     private String deckName;
     private DeckFormat deckFormat;
     private List<DeckZoneGroup> zones;
+    private String previewCard;
 
     private int totalQuantity;
     private int totalProxies;
@@ -75,6 +74,7 @@ public class DeckViewModel {
         vm.setDeckName(deck.getName());
         vm.setDeckFormat(format);
         vm.setZones(zones);
+        vm.setPreviewCard(findPreviewCard(zones));
         vm.setTotalQuantity(zones.stream().mapToInt(DeckZoneGroup::getTotalQuantity).sum());
         vm.setTotalProxies(zones.stream().mapToInt(DeckZoneGroup::getTotalProxies).sum());
         vm.setDeckStateForm(form);
@@ -83,27 +83,28 @@ public class DeckViewModel {
         return vm;
     }
 
-    public static DeckViewModel fromRawDecklist(List<CardEntry> cardEntries,
-                                                List<String> cardsNotFound) {
-        // Everything goes in MAINBOARD
-        DeckZone zone = DeckZone.MAINBOARD;
-        // Group by type
-        Map<String, Integer> typeQuantities = new LinkedHashMap<>();
-        Map<String, List<CardEntry>> orderedCardGroups = DeckProcessingUtil.getOrderedCardGroups(cardEntries, typeQuantities);
-        List<CardGroup> typeGroups = orderedCardGroups.entrySet().stream()
-                .map(e -> new CardGroup(e.getKey(), e.getValue()))
-                .toList();
-        DeckZoneGroup zoneGroup = new DeckZoneGroup(zone, typeGroups);
-        // Build form
+    public static DeckViewModel fromRawDecklist(List<CardEntry> cardEntries, List<String> cardsNotFound) {
+        Map<DeckZone, List<CardEntry>> byZone = cardEntries.stream().collect(Collectors.groupingBy(e -> DeckZone.fromString(e.getCard().getLocation())));
+        List<DeckZoneGroup> zoneGroups = new ArrayList<>();
+        for (var zoneEntry : byZone.entrySet()) {
+            DeckZone zone = zoneEntry.getKey();
+            List<CardEntry> zoneEntries = zoneEntry.getValue();
+            Map<String, Integer> typeQuantities = new LinkedHashMap<>();
+            Map<String, List<CardEntry>> orderedCardGroups = DeckProcessingUtil.getOrderedCardGroups(zoneEntries, typeQuantities);
+            List<CardGroup> typeGroups = orderedCardGroups.entrySet().stream()
+                    .map(e -> new CardGroup(e.getKey(), e.getValue()))
+                    .toList();
+            zoneGroups.add(new DeckZoneGroup(zone, typeGroups));
+        }
         DeckStateForm form = new DeckStateForm();
         form.setCards(cardEntries.stream()
                 .map(entry -> {
                     CardStateForm cardStateForm = new CardStateForm();
                     cardStateForm.setCardId(entry.getCard().getId());
                     cardStateForm.setQuantity(entry.getQuantity());
-                    cardStateForm.setChecked(false);
-                    cardStateForm.setProxy(false);
-                    cardStateForm.setZone(DeckZone.MAINBOARD.name().toLowerCase());
+                    cardStateForm.setChecked(entry.getCard().isChecked());
+                    cardStateForm.setProxy(entry.getCard().isProxy());
+                    cardStateForm.setZone(entry.getCard().getLocation());
                     return cardStateForm;
                 })
                 .toList());
@@ -111,12 +112,25 @@ public class DeckViewModel {
         vm.setDeckId(null); // no deck yet
         vm.setDeckName("New Decklist");
         vm.setDeckFormat(DeckFormat.DEFAULT);
-        vm.setZones(List.of(zoneGroup));
-        vm.setTotalQuantity(zoneGroup.getTotalQuantity());
-        vm.setTotalProxies(zoneGroup.getTotalProxies());
+        vm.setZones(zoneGroups);
+        vm.setTotalQuantity(zoneGroups.stream().mapToInt(DeckZoneGroup::getTotalQuantity).sum());
+        vm.setTotalProxies(zoneGroups.stream().mapToInt(DeckZoneGroup::getTotalProxies).sum());
         vm.setDeckStateForm(form);
         vm.setCardsNotFound(cardsNotFound);
         vm.setDeckFormats(DeckFormats.FORMATS);
         return vm;
+    }
+
+    private static String findPreviewCard(List<DeckZoneGroup> zones) {
+        return Optional.ofNullable(zones)
+                .stream()
+                .flatMap(List::stream)
+                .findFirst()
+                .flatMap(zone -> zone.getGroups().stream().findFirst())
+                .flatMap(group -> group.getEntries().stream().findFirst())
+                .map(CardEntry::getCard)
+                .map(Card::getImageUris)
+                .map(Images::getNormal)
+                .orElse(null);
     }
 }

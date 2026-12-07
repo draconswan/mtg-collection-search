@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="cardRow(cardEntry, deckView, zone, typeGroup, showCheckbox, showQuantity, showManaCost, showActions)">
+    <div class="card-row"
+         th:data-card-id="${cardEntry.card.id}"
+         th:data-card-name="${cardEntry.card.displayName}"
+         th:data-deck-id="${deckView.deckId}"
+         th:data-zone="${zone.zone}"
+         th:data-type="${typeGroup.groupName}"
+         th:data-quantity="${cardEntry.quantity}"
+         th:data-proxy="${cardEntry.card.proxy}">
+        <!-- Checkbox -->
+        <div class="card-col-checkbox"
+             th:if="${showCheckbox}">
+            <input class="form-check-input tri-check"
+                   type="checkbox"
+                   th:id="'card_' + ${cardEntry.index}"
+                   th:name="cards[__${cardEntry.index}__].checked"
+                   th:data-checked="${cardEntry.card.checked}"
+                   th:data-proxy="${cardEntry.card.proxy}"
+                   th:checked="${cardEntry.card.checked}"/>
+            <input type="hidden"
+                   class="proxy-hidden"
+                   th:name="cards[__${cardEntry.index}__].proxy"
+                   th:value="${cardEntry.card.proxy}"/>
+        </div>
+        <!-- Quantity -->
+        <div class="card-col-qty"
+             th:if="${showQuantity}">
+            <span class="quantity-display">
+                <span class="quantity-value"
+                      th:text="${cardEntry.quantity}">
+                </span>
+                <!--                <span class="proxy-count"-->
+                <!--                      th:if="${cardEntry.proxyCount > 0}"-->
+                <!--                      th:text="' (' + ${cardEntry.proxyCount} + 'P)'">-->
+                <!--                </span>-->
+            </span>
+        </div>
+        <!-- Name -->
+        <div class="card-col-name">
+            <a th:href="${cardEntry.card.scryfallUri}"
+               th:text="${cardEntry.card.displayName}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="card-link"
+               th:attr="data-img-url=${cardEntry.card.imageUris.normal}">
+            </a>
+        </div>
+        <div class="card-col-cost">
+            
+        </div>
+        <!-- Actions -->
+        <div class="card-col-actions dropdown"
+             th:data-card-id="${cardEntry.card.id}"
+             th:data-card-name="${cardEntry.card.displayName}"
+             th:data-card-qty="${cardEntry.quantity}"
+             th:data-deck-id="${deckView.deckId}"
+             th:data-current-zone="${cardEntry.card.location}"
+             th:if="${showActions}">
+            <div class="card-col-actions">
+                <button type="button"
+                        class="btn btn-outline-secondary card-actions-trigger"
+                        data-card-id="${cardEntry.card.id}">
+                    <i class="bi bi-caret-down-fill"></i>
+                </button>
+            </div>
+        </div>
+        <!-- Hidden fields -->
+        <input type="hidden"
+               th:name="cards[__${cardEntry.index}__].cardId"
+               th:value="${cardEntry.card.id}"/>
+        <input type="hidden"
+               th:name="cards[__${cardEntry.index}__].quantity"
+               th:value="${cardEntry.quantity}"/>
+        <input type="hidden"
+               th:name="cards[__${cardEntry.index}__].zone"
+               th:value="${cardEntry.card.location}"/>
+    </div>
+</th:block>
+<th:block th:fragment="cardActionPanel">
+    <template id="card-action-panel-template">
+        <div class="card-action-panel">
+            <div class="row g-3">
+                <div class="col-6">
+                    <h6>Quantity</h6>
+                    <button class="btn btn-sm btn-outline-secondary w-100 mb-1 quantity-increase-btn">
+                        + Add One
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary w-100 mb-1 quantity-decrease-btn">
+                        - Remove One
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary w-100 quantity-set-btn">
+                        Set Quantity
+                    </button>
+                </div>
+                <div class="col-6">
+                    <h6>Proxies</h6>
+                    <button class="btn btn-sm btn-outline-secondary w-100 mb-1 proxy-increase-btn">
+                        + Add One
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary w-100 mb-1 proxy-decrease-btn">
+                        - Remove One
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary w-100 proxy-set-btn">
+                        Set Quantity
+                    </button>
+                </div>
+            </div>
+            <hr>
+            <div class="row">
+                <h6>Actions</h6>
+                <div class="col-6">
+                    <button class="btn btn-sm btn-outline-primary w-100 mb-2 move-card-open-btn">
+                        Move
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button class="btn btn-sm btn-outline-danger w-100 delete-card-btn">
+                        Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+    </template>
+</th:block>
+<th:block th:fragment="moveCardModal(deckView)">
+    <div class="modal fade"
+         id="moveCardModal"
+         tabindex="-1"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        Move Card
+                    </h5>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal">
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p id="moveCardName"
+                       class="fw-bold">
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label">
+                            Quantity to move
+                        </label>
+                        <input type="number"
+                               id="moveQtyInput"
+                               class="form-control"
+                               min="1"
+                               value="1">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">
+                            Move to zone
+                        </label>
+                        <select id="moveZoneSelect"
+                                class="form-select">
+                            <option
+                                    th:each="zone : ${deckView.deckFormat.zones}"
+                                    th:value="${zone.name()}"
+                                    th:text="${zone.displayName}">
+                            </option>
+                        </select>
+                    </div>
+                    <input type="hidden"
+                           id="moveCardId">
+                    <input type="hidden"
+                           id="moveDeckId">
+                    <input type="hidden"
+                           id="moveCurrentZone">
+                </div>
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="button"
+                            class="btn btn-primary"
+                            id="confirmMoveBtn">
+                        Move
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</th:block>
+</html>

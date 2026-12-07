@@ -38,3 +38,5 @@ build/
 
 ### Mac OS ###
 .DS_Store
+/data/scryfall-all-cards.json
+/data/scryfall-all-cards.jsonl.gz

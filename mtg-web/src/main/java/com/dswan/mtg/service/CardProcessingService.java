@@ -3,6 +3,7 @@ package com.dswan.mtg.service;
 import com.dswan.mtg.domain.ParsedCardLine;
 import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.CardEntry;
+import com.dswan.mtg.domain.cards.DeckZone;
 import com.dswan.mtg.domain.entity.CardEntity;
 import com.dswan.mtg.domain.mapper.CardMapper;
 import com.dswan.mtg.domain.user.CollectionSortType;
@@ -62,26 +63,46 @@ public class CardProcessingService {
     }
 
     public List<ParsedCardLine> parseLines(String rawInput) {
-        List<ParsedCardLine> results = new ArrayList<>();
+        List<ParsedCardLine> result = new ArrayList<>();
+        DeckZone currentZone = DeckZone.MAINBOARD;
 
-        Arrays.stream(rawInput.split("\\r?\\n"))
-                .map(String::trim)
-                .filter(line -> !line.isEmpty())
-                .filter(line -> !line.startsWith("//"))
-                .filter(line -> !line.startsWith("#"))
-                .filter(CardProcessingUtil::notSectionHeader)
-                .forEach(line -> {
-                    int quantity = extractQuantity(line);
-                    Optional<String> set = extractSet(line);
-                    Optional<String> collector = extractCollectorNumber(line);
-                    String cleaned = cleanName(line);
+        for (String line : rawInput.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
 
-                    if (!cleaned.isEmpty()) {
-                        results.add(new ParsedCardLine(quantity, cleaned, set, collector, line));
-                    }
-                });
+            if (trimmed.equalsIgnoreCase("sideboard:")
+                    || trimmed.equalsIgnoreCase("sideboard")) {
+                currentZone = DeckZone.SIDEBOARD;
+                continue;
+            }
+            if (trimmed.equalsIgnoreCase("commander:")
+                    || trimmed.equalsIgnoreCase("commander")) {
+                currentZone = DeckZone.COMMAND_ZONE;
+                continue;
+            }
+            if (trimmed.equalsIgnoreCase("companion:")
+                    || trimmed.equalsIgnoreCase("companion")) {
+                currentZone = DeckZone.COMPANION_ZONE;
+                continue;
+            }
+            if (trimmed.equalsIgnoreCase("maybeboard:")
+                    || trimmed.equalsIgnoreCase("maybeboard")) {
+                currentZone = DeckZone.MAYBE_ZONE;
+                continue;
+            }
 
-        return results;
+            int quantity = extractQuantity(line);
+            Optional<String> set = extractSet(line);
+            Optional<String> collector = extractCollectorNumber(line);
+            String cleaned = cleanName(line);
+            if (!cleaned.isEmpty()) {
+                result.add(new ParsedCardLine(quantity, cleaned, currentZone, set, collector, line));
+            }
+        }
+
+        return result;
     }
 
     // ------------------------------------------------------------
@@ -214,7 +235,9 @@ public class CardProcessingService {
             }
             Card chosen = chooseBestPrinting(filtered, line);
             if (chosen != null) {
-                entries.add(new CardEntry(idx.getAndIncrement(), line.quantity(), chosen));
+                CardEntry entry = new CardEntry(idx.getAndIncrement(), line.quantity(), chosen);
+                entry.getCard().setLocation(line.zone().name().toLowerCase());
+                entries.add(entry);
             } else {
                 log.warn("Failed to find card with name: {} with Set: {} and Collector Number: {}", line.name(), line.set(), line.collectorNumber());
                 cardsNotFound.add(line.rawInput());

@@ -12,10 +12,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.dswan.mtg.repository.CardRepository.CARD_WITH_ID_NOT_FOUND;
 import static com.dswan.mtg.repository.DeckRepository.DECK_WITH_ID_NOT_FOUND;
@@ -86,7 +84,42 @@ public class DeckService {
 
     @Transactional
     public List<DeckSummaryView> getDecksSummaryForUser(Long userId) {
-        return deckRepository.findDeckSummaries(userId);
+        List<Object[]> rows = deckRepository.findDeckSummariesRaw(userId);
+        Map<UUID, List<Object[]>> grouped = rows.stream().collect(Collectors.groupingBy(r -> (UUID) r[0]));
+        List<DeckSummaryView> result = new ArrayList<>();
+        for (var entry : grouped.entrySet()) {
+            UUID id = entry.getKey();
+            List<Object[]> deckRows = entry.getValue();
+
+            String name = (String) deckRows.getFirst()[1];
+            String type = (String) deckRows.getFirst()[2];
+            String colors = (String) deckRows.getFirst()[7];
+
+            Map<DeckZone, Long> zoneCounts = new EnumMap<>(DeckZone.class);
+            long checked = 0;
+            long proxies = 0;
+
+            for (Object[] row : deckRows) {
+                DeckZone zone = DeckZone.fromString((String) row[3]);
+                Long count = ((Number) row[4]).longValue();
+                zoneCounts.put(zone, count);
+
+                checked += ((Number) row[5]).longValue();
+                proxies += ((Number) row[6]).longValue();
+            }
+            DeckSummaryView view = new DeckSummaryView(
+                    id,
+                    name,
+                    type,
+                    zoneCounts,
+                    checked,
+                    proxies,
+                    colors,
+                    null
+            );
+            result.add(view);
+        }
+        return result;
     }
 
     @Transactional

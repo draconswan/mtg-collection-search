@@ -16,21 +16,18 @@ public interface DeckRepository extends JpaRepository<DeckEntity, UUID> {
     List<DeckEntity> findByUserId(Long userId);
 
     @Query("""
-    SELECT new com.dswan.mtg.dto.DeckSummaryView(
-        d.id,
-        d.deckName,
-        d.deckType,
-        SUM(dc.quantity),
-        SUM(CASE WHEN dc.checked = true THEN dc.quantity ELSE 0 END),
-        SUM(CASE WHEN dc.proxy = true THEN dc.quantity ELSE 0 END),
-        d.colors,
-        null
-    )
-    FROM DeckEntity d
-    LEFT JOIN d.cards dc
-    WHERE d.user.id = :userId
-    GROUP BY d.id
-""")
-    List<DeckSummaryView> findDeckSummaries(Long userId);
-
+            SELECT d.id,
+                   d.deckName,
+                   d.deckType,
+                   dc.id.location,
+                   SUM(dc.quantity),
+                   SUM(CASE WHEN dc.checked = true THEN dc.quantity ELSE 0 END),
+                   SUM(CASE WHEN dc.proxy = true THEN dc.quantity ELSE 0 END),
+                   d.colors
+            FROM DeckEntity d
+            LEFT JOIN d.cards dc
+            WHERE d.user.id = :userId
+            GROUP BY d.id, dc.id.location
+            """)
+    List<Object[]> findDeckSummariesRaw(Long userId);
 }
