@@ -6,11 +6,12 @@ let updateInProgress = false;
 
 export function runDatabaseRefresh({ force, updateSets, onStatus, onCount, onComplete }) {
 
+    const protocol = location.protocol === "https:" ? "wss" : "ws";
+
     updateInProgress = true;
 
     const client = new StompJs.Client({
-        brokerURL: "ws://localhost:8080/ws-refresh",
-
+        brokerURL: `${protocol}://${location.host}/ws-refresh`,
         reconnectDelay: 0,   // no reconnect needed for one-shot admin action
         debug: () => {},     // silence logs
 

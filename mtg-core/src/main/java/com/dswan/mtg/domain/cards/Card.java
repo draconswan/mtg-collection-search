@@ -1,6 +1,7 @@
 package com.dswan.mtg.domain.cards;
 
 import com.dswan.mtg.util.CardColorComparator;
+import com.dswan.mtg.util.CardProcessingUtil;
 import io.micrometer.common.util.StringUtils;
 import jakarta.persistence.Transient;
 import lombok.Data;
@@ -59,6 +60,8 @@ public class Card {
     private String location = "mainboard";
     @Transient
     private String castingCostAndIdentity;
+    @Transient
+    private Integer convertedManaCost;
 
     public String getDisplayName() {
         if (!lang.equals("en")) {
@@ -97,6 +100,7 @@ public class Card {
         } else {
             this.manaCost = "";
         }
+        this.convertedManaCost = CardProcessingUtil.calculateCMC(this.manaCost);
         if (!CollectionUtils.isEmpty(colorIdentity) && StringUtils.isNotEmpty(manaCost)) {
             this.castingCostAndIdentity = manaCost + " / " + color;
         } else if (StringUtils.isNotEmpty(manaCost)) {
@@ -130,6 +134,7 @@ public class Card {
         if (StringUtils.isNotEmpty(this.gamesList)) {
             this.games = Arrays.asList(gamesList.split(","));
         }
+        this.convertedManaCost = CardProcessingUtil.calculateCMC(this.manaCost);
         ObjectMapper mapper = new ObjectMapper();
         try {
             if (StringUtils.isNotEmpty(this.pricesList)) {

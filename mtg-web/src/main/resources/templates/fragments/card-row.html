@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<th:block th:fragment="cardRow(cardEntry, deckView, zone, typeGroup, showCheckbox, showQuantity, showManaCost, showActions)">
+<th:block
+        th:fragment="cardRow(cardEntry, deckView, zone, typeGroup, showCheckbox, showQuantity, showManaCost, showSetSymbol, showActions)">
     <div class="card-row"
          th:data-card-id="${cardEntry.card.id}"
          th:data-card-name="${cardEntry.card.displayName}"
@@ -8,7 +9,9 @@
          th:data-zone="${zone.zone}"
          th:data-type="${typeGroup.groupName}"
          th:data-quantity="${cardEntry.quantity}"
-         th:data-proxy="${cardEntry.card.proxy}">
+         th:data-proxy="${cardEntry.card.proxy}"
+         th:data-cmc=${cardEntry.card.convertedManaCost}
+         th:data-color=${cardEntry.card.color}>
         <!-- Checkbox -->
         <div class="card-col-checkbox"
              th:if="${showCheckbox}">
@@ -47,8 +50,13 @@
                th:attr="data-img-url=${cardEntry.card.imageUris.normal}">
             </a>
         </div>
-        <div class="card-col-cost">
-            
+        <div class="card-col-cost"
+             th:if="${showManaCost}">
+            <span class="color-col" th:text="${cardEntry.card.manaCost}"></span>
+        </div>
+        <div class="card-col-set"
+             th:if="${showSetSymbol}">
+            <img th:src="@{/set-icon/{code}.svg(code=${cardEntry.card.set},rarity=${cardEntry.card.rarity})}">
         </div>
         <!-- Actions -->
         <div class="card-col-actions dropdown"

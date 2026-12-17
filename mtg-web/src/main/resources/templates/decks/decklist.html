@@ -115,13 +115,25 @@
                         <div id="card-preview" class="card-preview">
                             <img th:src="${deckView.previewCard}" alt="Card image" style="max-width:200px;">
                         </div>
+                        <div class="mt-2">
+                            <div class="d-flex gap-2 align-items-center">
+                                <label for="card-sort-order" class="mb-0">Sort:</label>
+                                <select id="card-sort-order"
+                                        class="form-select form-select-sm"
+                                        style="width: auto;">
+                                    <option value="cmc">Mana Value</option>
+                                    <option value="name">Name</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
                     <div class="col-lg-10">
                         <div th:each="zone, iterStat : ${deckView.zones}">
                             <h3 class="zone-header" th:text="${zone.zone.displayName}"></h3>
                             <div class="type-columns">
-                                <div th:each="typeGroup, groupStat : ${zone.groups}">
-                                    <h5 th:class="${groupStat.first} ? 'mb-2' : 'my-2'" style="border-bottom: .5px solid rgb(51 51 51 / 40%)">
+                                <div class="card-group" th:each="typeGroup, groupStat : ${zone.groups}">
+                                    <h5 th:class="${groupStat.first} ? 'mb-2' : 'my-2'"
+                                        style="border-bottom: .5px solid rgb(51 51 51 / 40%)">
                                         <span th:text="${typeGroup.groupName}"></span>
                                         (<span class="type-total"
                                                th:id="'typeTotal_' + ${typeGroup.groupName}"
@@ -137,6 +149,7 @@
                                                         showCheckbox=true,
                                                         showQuantity=true,
                                                         showManaCost=true,
+                                                        showSetSymbol=true,
                                                         showActions=true)}">
                                         </th:block>
                                     </th:block>

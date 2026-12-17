@@ -22,7 +22,10 @@ public class DeckProcessingUtil {
             groupedDecklist.computeIfAbsent(type, _ -> new ArrayList<>()).add(entry);
             typeQuantities.merge(type, entry.getQuantity(), Integer::sum);
         }
-        groupedDecklist.values().forEach(group -> group.sort(Comparator.comparing(e -> e.getCard().getDisplayName().toLowerCase())));
+        groupedDecklist.values().forEach(group -> group.sort(
+                Comparator.comparing((CardEntry card) -> card.getCard().getConvertedManaCost())
+                        .thenComparing(card -> card.getCard().getDisplayName(), String.CASE_INSENSITIVE_ORDER))
+        );
         Map<String, List<CardEntry>> orderedGroups = new LinkedHashMap<>();
         for (CardType ct : TYPE_ORDER) {
             String key = ct.toString(); // or ct.name(), depending on your enum

@@ -12,20 +12,17 @@ import com.dswan.mtg.dto.CmcGroupDTO;
 import com.dswan.mtg.dto.ColorGroupDTO;
 import com.dswan.mtg.dto.RarityGroupDTO;
 import com.dswan.mtg.model.DeckViewModel;
+import com.dswan.mtg.model.ZonePrefix;
 import com.dswan.mtg.repository.CardRepository;
 import com.dswan.mtg.util.CardColorComparator;
 import com.dswan.mtg.util.CardNameNormalizer;
-import com.dswan.mtg.util.CardProcessingUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
-import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
-import org.yaml.snakeyaml.util.Tuple;
 
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
 import static com.dswan.mtg.util.CardProcessingUtil.*;
@@ -66,43 +63,91 @@ public class CardProcessingService {
         List<ParsedCardLine> result = new ArrayList<>();
         DeckZone currentZone = DeckZone.MAINBOARD;
 
-        for (String line : rawInput.split("\n")) {
-            String trimmed = line.trim();
-            if (trimmed.isEmpty()) {
+        for (String rawLine : rawInput.split("\n")) {
+            String line = rawLine.trim();
+
+            if (line.isEmpty() || isComment(line)) {
                 continue;
             }
 
-            if (trimmed.equalsIgnoreCase("sideboard:")
-                    || trimmed.equalsIgnoreCase("sideboard")) {
-                currentZone = DeckZone.SIDEBOARD;
+            Optional<DeckZone> headerZone = parseZoneHeader(line);
+            if (headerZone.isPresent()) {
+                currentZone = headerZone.get();
                 continue;
             }
-            if (trimmed.equalsIgnoreCase("commander:")
-                    || trimmed.equalsIgnoreCase("commander")) {
-                currentZone = DeckZone.COMMAND_ZONE;
-                continue;
-            }
-            if (trimmed.equalsIgnoreCase("companion:")
-                    || trimmed.equalsIgnoreCase("companion")) {
-                currentZone = DeckZone.COMPANION_ZONE;
-                continue;
-            }
-            if (trimmed.equalsIgnoreCase("maybeboard:")
-                    || trimmed.equalsIgnoreCase("maybeboard")) {
-                currentZone = DeckZone.MAYBE_ZONE;
-                continue;
+
+            DeckZone zoneForLine = currentZone;
+
+            ZonePrefix zonePrefix = parseZonePrefix(line);
+            if (zonePrefix != null) {
+                zoneForLine = zonePrefix.zone();
+                line = zonePrefix.remainingText();
             }
 
             int quantity = extractQuantity(line);
             Optional<String> set = extractSet(line);
             Optional<String> collector = extractCollectorNumber(line);
             String cleaned = cleanName(line);
+
             if (!cleaned.isEmpty()) {
-                result.add(new ParsedCardLine(quantity, cleaned, currentZone, set, collector, line));
+                result.add(new ParsedCardLine(quantity, cleaned, zoneForLine, set, collector, rawLine));
             }
         }
-
         return result;
+    }
+
+    private static boolean isComment(String line) {
+        return line.startsWith("//") || line.startsWith("#");
+    }
+
+    private static Optional<DeckZone> parseZoneHeader(String line) {
+        String normalized = line.trim()
+                .replaceFirst(":$", "")
+                .toLowerCase(Locale.ROOT);
+
+        return switch (normalized) {
+            case "mainboard", "mb" -> Optional.of(DeckZone.MAINBOARD);
+
+            case "sideboard", "sb" -> Optional.of(DeckZone.SIDEBOARD);
+
+            case "commander", "commander zone", "cmd" -> Optional.of(DeckZone.COMMAND_ZONE);
+
+            case "companion" -> Optional.of(DeckZone.COMPANION_ZONE);
+
+            case "maybeboard", "maybe" -> Optional.of(DeckZone.MAYBE_ZONE);
+
+            default -> Optional.empty();
+        };
+    }
+
+    private static ZonePrefix parseZonePrefix(String line) {
+        int colon = line.indexOf(':');
+
+        if (colon <= 0) {
+            return null;
+        }
+
+        String prefix = line.substring(0, colon)
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        DeckZone zone = switch (prefix) {
+            case "mb" -> DeckZone.MAINBOARD;
+            case "sb" -> DeckZone.SIDEBOARD;
+            case "cmd" -> DeckZone.COMMAND_ZONE;
+            case "comp" -> DeckZone.COMPANION_ZONE;
+            case "maybe" -> DeckZone.MAYBE_ZONE;
+            default -> null;
+        };
+
+        if (zone == null) {
+            return null;
+        }
+
+        return new ZonePrefix(
+                zone,
+                line.substring(colon + 1).trim()
+        );
     }
 
     // ------------------------------------------------------------

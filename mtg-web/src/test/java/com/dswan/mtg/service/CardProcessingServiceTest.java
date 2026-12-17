@@ -3,16 +3,17 @@ package com.dswan.mtg.service;
 import com.dswan.mtg.domain.ParsedCardLine;
 import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.CardEntry;
+import com.dswan.mtg.domain.cards.DeckZone;
 import com.dswan.mtg.domain.entity.CardEntity;
 import com.dswan.mtg.domain.mapper.CardMapper;
 import com.dswan.mtg.domain.user.CollectionSortType;
 import com.dswan.mtg.dto.CmcGroupDTO;
 import com.dswan.mtg.dto.ColorGroupDTO;
 import com.dswan.mtg.dto.RarityGroupDTO;
+import com.dswan.mtg.model.DeckViewModel;
 import com.dswan.mtg.repository.CardRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.yaml.snakeyaml.util.Tuple;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -67,7 +68,7 @@ class CardProcessingServiceTest {
     // ------------------------------------------------------------
 
     @Test
-    @DisplayName("parseLines filters comments, blanks, and section headers")
+    @DisplayName("parseLines filters comments and parses zone prefixes")
     void parseLines_filtersNoise() {
         String input = """
                 // comment
@@ -78,15 +79,22 @@ class CardProcessingServiceTest {
 
         var result = service.parseLines(input);
 
-        assertThat(result)
-                .hasSize(1)
-                .first()
+        assertThat(result).hasSize(2);
+
+        assertThat(result.get(0))
+                .satisfies(line -> {
+                    assertThat(line.quantity()).isEqualTo(1);
+                    assertThat(line.name()).isEqualTo("Sol Ring");
+                    assertThat(line.zone()).isEqualTo(DeckZone.SIDEBOARD);
+                });
+
+        assertThat(result.get(1))
                 .satisfies(line -> {
                     assertThat(line.quantity()).isEqualTo(1);
                     assertThat(line.name()).isEqualTo("Lightning Bolt");
                     assertThat(line.set()).contains("2xm");
                     assertThat(line.collectorNumber()).contains("350");
-                    assertThat(line.rawInput()).contains("Lightning Bolt");
+                    assertThat(line.zone()).isEqualTo(DeckZone.MAINBOARD);
                 });
     }
 
@@ -119,6 +127,51 @@ class CardProcessingServiceTest {
         var names = service.extractNamesOnly(input);
 
         assertThat(names).containsExactly("Sol Ring", "Brainstorm");
+    }
+
+    @Test
+    void parseLines_sideboardHeader() {
+        String input = """
+                Sideboard:
+                1 Sol Ring
+                1 Arcane Signet
+                """;
+
+        var result = service.parseLines(input);
+
+        assertThat(result)
+                .extracting(ParsedCardLine::zone)
+                .containsExactly(
+                        DeckZone.SIDEBOARD,
+                        DeckZone.SIDEBOARD
+                );
+    }
+
+    @Test
+    void parseLines_commanderHeader() {
+        String input = """
+                Commander:
+                1 Atraxa, Praetors' Voice
+                """;
+
+        var result = service.parseLines(input);
+
+        assertThat(result).singleElement().satisfies(line -> assertThat(line.zone()).isEqualTo(DeckZone.COMMAND_ZONE));
+    }
+
+    @Test
+    void parseLines_commanderPrefix() {
+        String input = """
+                CMD: 1 Atraxa, Praetors' Voice
+                """;
+
+        var result = service.parseLines(input);
+
+        assertThat(result).singleElement()
+                .satisfies(line -> {
+                    assertThat(line.name()).isEqualTo("Atraxa, Praetors' Voice");
+                    assertThat(line.zone()).isEqualTo(DeckZone.COMMAND_ZONE);
+                });
     }
 
     // ------------------------------------------------------------
@@ -326,6 +379,8 @@ class CardProcessingServiceTest {
         assertThat(calculateCMC("{2/U}{2/U}")).isEqualTo(4);
         assertThat(calculateCMC("{W/P}{G/P}")).isEqualTo(2);
         assertThat(calculateCMC("{S}{S}{G}")).isEqualTo(3);
+        assertThat(calculateCMC("{W}{G}")).isEqualTo(2);
+        assertThat(calculateCMC("{8}")).isEqualTo(8);
         assertThat(calculateCMC("")).isEqualTo(0);
     }
 
@@ -337,7 +392,7 @@ class CardProcessingServiceTest {
     void chooseBestPrinting_prefersMatchingSet() {
         Card c1 = card("Sol Ring", "cmm", null, null, null, null, "123", "uncommon", null);
         Card c2 = card("Sol Ring", "m10", null, null, null, null, "123", "uncommon", null);
-        ParsedCardLine line = new ParsedCardLine(1, "Sol Ring", Optional.of("m10"), Optional.empty(), "raw");
+        ParsedCardLine line = new ParsedCardLine(1, "Sol Ring", DeckZone.MAINBOARD, Optional.of("m10"), Optional.empty(), "raw");
         Card result = CardProcessingService.chooseBestPrinting(List.of(c1, c2), line);
         assertThat(result).isEqualTo(c2);
     }
@@ -346,7 +401,7 @@ class CardProcessingServiceTest {
     void chooseBestPrinting_prefersMatchingCollectorNumber() {
         Card c1 = card("Sol Ring", "cmm", null, null, null, null, "123", "uncommon", null);
         Card c2 = card("Sol Ring", "cmm", null, null, null, null, "350", "uncommon", null);
-        ParsedCardLine line = new ParsedCardLine(1, "Sol Ring", Optional.empty(), Optional.of("350"), "raw");
+        ParsedCardLine line = new ParsedCardLine(1, "Sol Ring", DeckZone.MAINBOARD, Optional.empty(), Optional.of("350"), "raw");
         Card result = CardProcessingService.chooseBestPrinting(List.of(c1, c2), line);
         assertThat(result).isEqualTo(c2);
     }
@@ -355,8 +410,7 @@ class CardProcessingServiceTest {
     void chooseBestPrinting_returnsNullIfNoMatch() {
         Card c1 = card("Sol Ring", "cmm", null, null, null, null, "123", "uncommon", null);
 
-        ParsedCardLine line = new ParsedCardLine(1, "Sol Ring",
-                Optional.of("m10"), Optional.empty(), "raw");
+        ParsedCardLine line = new ParsedCardLine(1, "Sol Ring", DeckZone.MAINBOARD, Optional.of("m10"), Optional.empty(), "raw");
 
         Card result = CardProcessingService.chooseBestPrinting(List.of(c1), line);
 
@@ -372,8 +426,7 @@ class CardProcessingServiceTest {
         Card c2 = card("Sol Ring", "cmm", null, null, null, null, "123", "uncommon", null);
         c2.setLang("en");
 
-        ParsedCardLine line = new ParsedCardLine(1, "Sol Ring",
-                Optional.empty(), Optional.empty(), "raw");
+        ParsedCardLine line = new ParsedCardLine(1, "Sol Ring", DeckZone.MAINBOARD, Optional.empty(), Optional.empty(), "raw");
 
         Card result = CardProcessingService.chooseBestPrinting(List.of(c1, c2), line);
 
@@ -415,12 +468,14 @@ class CardProcessingServiceTest {
         when(repo.findAllPrintingsForCardName("lightning bolt"))
                 .thenReturn(List.of(boltEntity));
 
-        Tuple<List<CardEntry>, List<String>> result = service.buildDecklist(input);
+        DeckViewModel result = service.buildDecklist(input);
 
-        assertThat(result._1()).hasSize(2);
-        assertThat(result._2()).isEmpty();
+        assertThat(result.getZones().getFirst().getGroups()).hasSize(2);
+        assertThat(result.getCardsNotFound()).isEmpty();
 
-        List<Card> cards = result._1().stream()
+        List<Card> cards = result.getZones().stream()
+                .flatMap(zone -> zone.getGroups().stream())
+                .flatMap(group -> group.getEntries().stream())
                 .map(CardEntry::getCard)
                 .toList();
 
@@ -436,19 +491,19 @@ class CardProcessingServiceTest {
         when(repo.findAllPrintingsForCardName("missing card"))
                 .thenReturn(List.of());
 
-        Tuple<List<CardEntry>, List<String>> result = service.buildDecklist(input);
+        DeckViewModel result = service.buildDecklist(input);
 
-        assertThat(result._1()).isEmpty();
-        assertThat(result._2()).containsExactly("1 Missing Card");
+        assertThat(result.getZones()).isEmpty();
+        assertThat(result.getCardsNotFound()).containsExactly("1 Missing Card");
     }
 
     @Test
     @DisplayName("buildDecklist handles empty input")
     void buildDecklist_emptyInput() {
-        Tuple<List<CardEntry>, List<String>> result = service.buildDecklist("");
+        DeckViewModel result = service.buildDecklist("");
 
-        assertThat(result._1()).isEmpty();
-        assertThat(result._2()).isEmpty();
+        assertThat(result.getZones()).isEmpty();
+        assertThat(result.getCardsNotFound()).isEmpty();
     }
 
     @Test
@@ -467,9 +522,9 @@ class CardProcessingServiceTest {
         when(repo.findAllPrintingsForCardName("sol ring"))
                 .thenReturn(List.of(e));
 
-        Tuple<List<CardEntry>, List<String>> result = service.buildDecklist("1 Sol Ring");
+        DeckViewModel result = service.buildDecklist("1 Sol Ring");
 
-        assertThat(result._1()).hasSize(1);
-        assertThat(result._2()).isEmpty();
+        assertThat(result.getZones()).hasSize(1);
+        assertThat(result.getCardsNotFound()).isEmpty();
     }
 }

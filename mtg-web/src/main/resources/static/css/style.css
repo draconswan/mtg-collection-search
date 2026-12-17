@@ -297,9 +297,28 @@ table.collapsed tbody {
     align-items: center;
 }
 
+.card-col-qty {
+    width: 20px;
+    flex-shrink: 0;
+    text-align: right;
+}
+
 .card-col-name {
     flex: 1;
     min-width: 0;
+}
+
+.card-col-cost {
+    text-align: right;
+}
+
+.card-col-set {
+    min-width: 22px;
+    text-align: center;
+}
+
+.card-col-set > img {
+    max-height: 26px;
 }
 
 .card-link,
@@ -313,29 +332,10 @@ table.collapsed tbody {
     text-decoration: underline;
 }
 
-.card-col-qty {
-    width: 20px;
-    flex-shrink: 0;
-    text-align: right;
-}
-
 .card-col-actions {
     margin-left: auto;
     display: flex;
     align-items: center;
-}
-
-.btn-circle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.card-col-delete {
-    width: 40px;
-    flex-shrink: 0;
-    display: flex;
-    justify-content: flex-end;
 }
 
 .type-columns {
@@ -346,14 +346,10 @@ table.collapsed tbody {
     break-inside: avoid;
 }
 
-.deck-group {
-    break-inside: avoid;
-    margin-bottom: 1.5rem;
-}
-
 .card-row {
     display: flex;
     width: 100%;
+    height: 30px;
 }
 
 .card-actions-trigger {
@@ -384,8 +380,28 @@ table.collapsed tbody {
     font-family: 'Mana', sans-serif;
 }
 
+.set-icon-common {
+    color: #1a1718;
+}
+
+.set-icon-uncommon {
+    color: #707883;
+}
+
+.set-icon-rare {
+    color: #a58e4a;
+}
+
+.set-icon-mythic {
+    color: #bf4427;
+}
+
+.set-icon-timeshifted {
+    color: #652978;
+}
+
 @media (min-width: 1600px) {
-    .container{
+    .container {
         max-width: 1552px;
     }
 }

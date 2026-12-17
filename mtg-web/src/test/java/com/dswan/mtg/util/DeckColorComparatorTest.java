@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class DeckColorComparatorTest {
 
-    private final DeckColorComparator comparator = new DeckColorComparator();
+    private final DeckColorComparator<Deck> comparator = new DeckColorComparator<>();
 
     @Test
     void sortsDecksByAggregatedColorIdentity() {
