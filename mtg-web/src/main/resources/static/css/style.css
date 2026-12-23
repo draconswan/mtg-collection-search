@@ -147,6 +147,23 @@ body.no-header {
     line-height: 1;
 }
 
+.printing-list {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.printing-preview-img {
+    max-height: 300px;
+    width: auto;
+}
+
+.printing-item-icon {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
 .card-link,
 .card-link:visited,
 .card-link:active {

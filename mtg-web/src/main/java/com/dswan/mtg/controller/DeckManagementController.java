@@ -1,22 +1,24 @@
 package com.dswan.mtg.controller;
 
-import com.dswan.mtg.domain.cards.*;
-import com.dswan.mtg.domain.model.CardStateForm;
+import com.dswan.mtg.domain.cards.Card;
+import com.dswan.mtg.domain.cards.Deck;
+import com.dswan.mtg.domain.cards.DeckZone;
 import com.dswan.mtg.domain.model.DeckStateForm;
-import com.dswan.mtg.domain.model.GlobalCheckedStateForm;
 import com.dswan.mtg.model.DeckViewModel;
+import com.dswan.mtg.service.CardProcessingService;
 import com.dswan.mtg.service.DeckBuilderService;
 import com.dswan.mtg.service.DeckService;
-import com.dswan.mtg.util.DeckProcessingUtil;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Controller
 @AllArgsConstructor
@@ -25,6 +27,7 @@ import java.util.stream.Collectors;
 public class DeckManagementController {
     private final DeckService deckService;
     private final DeckBuilderService deckBuilderService;
+    private final CardProcessingService cardProcessingService;
 
     @GetMapping("/deck/new")
     public String newDeck(Model model) {
@@ -39,6 +42,66 @@ public class DeckManagementController {
         return "decks/decklist";
     }
 
+    @GetMapping("/deck/{deckId}/bulk-edit")
+    public String showBulkEdit(@PathVariable String deckId, Model model) {
+        Deck deck = deckService.getDeck(deckId);
+        String exported = cardProcessingService.exportDecklist(deck);
+        model.addAttribute("deckId", deck.getId());
+        model.addAttribute("deckName", deck.getName());
+        model.addAttribute("rawDecklist", exported);
+        model.addAttribute("originalDecklist", exported);
+        return "decks/bulk-edit";
+    }
+
+    @PostMapping("/deck/{deckId}/bulk-edit")
+    public String applyBulkEdit(@PathVariable String deckId,
+                                @RequestParam String rawDecklist,
+                                @RequestParam(defaultValue = "false") boolean skipUnrecognized,
+                                Model model) {
+        Deck deck = deckService.getDeck(deckId);
+        String original = cardProcessingService.exportDecklist(deck);
+        CardProcessingService.ParsedDecklistResult resolved = cardProcessingService.resolveDecklistCards(rawDecklist);
+
+        if (!resolved.cardsNotFound().isEmpty() && !skipUnrecognized) {
+            model.addAttribute("deckId", deck.getId());
+            model.addAttribute("deckName", deck.getName());
+            model.addAttribute("rawDecklist", rawDecklist);
+            model.addAttribute("originalDecklist", original);
+            model.addAttribute("cardsNotFound", resolved.cardsNotFound());
+            return "decks/bulk-edit";
+        }
+
+        if (resolved.cards().isEmpty()) {
+            model.addAttribute("deckId", deck.getId());
+            model.addAttribute("deckName", deck.getName());
+            model.addAttribute("rawDecklist", rawDecklist);
+            model.addAttribute("originalDecklist", original);
+            model.addAttribute("error", "No valid cards were found in the pasted list. No changes were saved.");
+            return "decks/bulk-edit";
+        }
+
+        Map<String, Card> existingByKey = new HashMap<>();
+        if (deck.getCards() != null) {
+            for (Card existing : deck.getCards()) {
+                existingByKey.put(cardZoneKey(existing), existing);
+            }
+        }
+        for (Card incoming : resolved.cards()) {
+            Card prev = existingByKey.get(cardZoneKey(incoming));
+            if (prev != null) {
+                incoming.setChecked(prev.isChecked());
+                incoming.setProxy(prev.isProxy());
+            }
+        }
+
+        deck.setCards(resolved.cards());
+        deck.setDeckColors(List.of());
+        deck.calculateDeckColors();
+        deck.setLastUpdated(ZonedDateTime.now(ZoneOffset.UTC));
+        deckService.saveDeck(deck);
+        return "redirect:/user/deck/" + deckId;
+    }
+
     @PostMapping("/deck/save-deck-state")
     public String saveDeckState(@ModelAttribute DeckStateForm form) {
         Deck deck = deckBuilderService.buildDeck(form);
@@ -50,5 +113,10 @@ public class DeckManagementController {
     public String deleteDeck(@PathVariable String deckId) {
         deckService.deleteDeck(deckId);
         return "redirect:/user/decks";
+    }
+
+    private static String cardZoneKey(Card card) {
+        String zone = DeckZone.fromNullableString(card.getLocation()).name().toLowerCase();
+        return card.getId() + "|" + zone;
     }
 }

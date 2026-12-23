@@ -3,6 +3,7 @@ package com.dswan.mtg.service;
 import com.dswan.mtg.domain.ParsedCardLine;
 import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.CardEntry;
+import com.dswan.mtg.domain.cards.Deck;
 import com.dswan.mtg.domain.cards.DeckZone;
 import com.dswan.mtg.entity.CardEntity;
 import com.dswan.mtg.mapper.CardMapper;
@@ -257,37 +258,116 @@ public class CardProcessingService {
 
 
     // ------------------------------------------------------------
-    // 3. Decklist builder
+    // 3. Decklist export & builder
     // ------------------------------------------------------------
-    public DeckViewModel buildDecklist(String rawInput) {
-        List<ParsedCardLine> parsed = parseLines(rawInput);
-        List<CardEntry> entries = new ArrayList<>();
+    private static final List<DeckZone> EXPORT_ZONE_ORDER = List.of(
+            DeckZone.COMMAND_ZONE,
+            DeckZone.MAINBOARD,
+            DeckZone.SIDEBOARD,
+            DeckZone.COMPANION_ZONE,
+            DeckZone.MAYBE_ZONE
+    );
+
+    public record ParsedDecklistResult(List<Card> cards, List<String> cardsNotFound) {
+    }
+
+    public String exportDecklist(Deck deck) {
+        if (deck == null || CollectionUtils.isEmpty(deck.getCards())) {
+            return "";
+        }
+        Map<DeckZone, List<Card>> byZone = deck.getCards().stream()
+                .collect(Collectors.groupingBy(c -> DeckZone.fromNullableString(c.getLocation())));
+
+        List<String> sections = new ArrayList<>();
+        for (DeckZone zone : EXPORT_ZONE_ORDER) {
+            List<Card> zoneCards = byZone.get(zone);
+            if (CollectionUtils.isEmpty(zoneCards)) {
+                continue;
+            }
+            List<String> lines = new ArrayList<>();
+            lines.add(formatZoneHeader(zone));
+            zoneCards.stream()
+                    .sorted(Comparator
+                            .comparing(Card::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                            .thenComparing(Card::getSet, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                            .thenComparing(Card::getCollectorNumber, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                    .map(CardProcessingService::formatExportLine)
+                    .forEach(lines::add);
+            sections.add(String.join("\n", lines));
+        }
+        return String.join("\n\n", sections);
+    }
+
+    private static String formatZoneHeader(DeckZone zone) {
+        return switch (zone) {
+            case COMMAND_ZONE -> "Commander:";
+            case MAINBOARD -> "Mainboard:";
+            case SIDEBOARD -> "Sideboard:";
+            case COMPANION_ZONE -> "Companion:";
+            case MAYBE_ZONE -> "Maybeboard:";
+        };
+    }
+
+    private static String formatExportLine(Card card) {
+        StringBuilder sb = new StringBuilder();
+        int qty = card.getQuantity() == null ? 1 : card.getQuantity();
+        sb.append(qty).append(' ').append(card.getName());
+        if (card.getSet() != null && !card.getSet().isBlank()) {
+            sb.append(" (").append(card.getSet().toUpperCase(Locale.ROOT)).append(')');
+            if (card.getCollectorNumber() != null && !card.getCollectorNumber().isBlank()) {
+                sb.append(' ').append(card.getCollectorNumber());
+            }
+        }
+        return sb.toString();
+    }
+
+    public ParsedDecklistResult resolveDecklistCards(String rawInput) {
+        List<ParsedCardLine> parsed = parseLines(rawInput == null ? "" : rawInput);
+        Map<String, Card> mergedByCardAndZone = new LinkedHashMap<>();
         List<String> cardsNotFound = new ArrayList<>();
-        AtomicInteger idx = new AtomicInteger();
+
         for (ParsedCardLine line : parsed) {
             String normalized = CardNameNormalizer.normalizeCardName(line.name());
             List<Card> matches = findAllPrintings(normalized);
             if (matches.isEmpty()) {
                 log.warn("Failed to find card: {}, normalized: {}", line.name(), normalized);
-                cardsNotFound.add(line.rawInput());
+                cardsNotFound.add(line.rawInput().trim());
                 continue;
             }
             List<Card> filtered = matches.stream()
                     .filter(c -> !SET_TYPE_FILTER.contains(c.getSetType()))
                     .toList();
             if (filtered.isEmpty()) {
+                cardsNotFound.add(line.rawInput().trim());
                 continue;
             }
             Card chosen = chooseBestPrinting(filtered, line);
-            if (chosen != null) {
-                CardEntry entry = new CardEntry(idx.getAndIncrement(), line.quantity(), chosen);
-                entry.getCard().setLocation(line.zone().name().toLowerCase());
-                entries.add(entry);
+            if (chosen == null) {
+                log.warn("Failed to find card with name: {} with Set: {} and Collector Number: {}",
+                        line.name(), line.set(), line.collectorNumber());
+                cardsNotFound.add(line.rawInput().trim());
+                continue;
+            }
+            String zone = line.zone().name().toLowerCase(Locale.ROOT);
+            String key = chosen.getId() + "|" + zone;
+            Card existing = mergedByCardAndZone.get(key);
+            if (existing != null) {
+                existing.setQuantity(existing.getQuantity() + line.quantity());
             } else {
-                log.warn("Failed to find card with name: {} with Set: {} and Collector Number: {}", line.name(), line.set(), line.collectorNumber());
-                cardsNotFound.add(line.rawInput());
+                chosen.setQuantity(line.quantity());
+                chosen.setLocation(zone);
+                mergedByCardAndZone.put(key, chosen);
             }
         }
+        return new ParsedDecklistResult(new ArrayList<>(mergedByCardAndZone.values()), cardsNotFound);
+    }
+
+    public DeckViewModel buildDecklist(String rawInput) {
+        ParsedDecklistResult resolved = resolveDecklistCards(rawInput);
+        AtomicInteger idx = new AtomicInteger();
+        List<CardEntry> entries = resolved.cards().stream()
+                .map(card -> new CardEntry(idx.getAndIncrement(), card.getQuantity(), card))
+                .toList();
 
         Comparator<CardEntry> byType = Comparator.comparingInt(entry -> {
             var type = entry.getCard().getCardTypes().getCardType().getLast();
@@ -297,7 +377,7 @@ public class CardProcessingService {
 
         return DeckViewModel.fromRawDecklist(entries.stream()
                 .sorted(byType.thenComparing(e -> e.getCard().getDisplayName(), String.CASE_INSENSITIVE_ORDER))
-                .toList(), cardsNotFound);
+                .toList(), resolved.cardsNotFound());
     }
 
     static Card chooseBestPrinting(List<Card> candidates, ParsedCardLine line) {
@@ -309,15 +389,19 @@ public class CardProcessingService {
                     .toList();
         }
 
-        if (line.collectorNumber().isPresent()) {
-            remaining = remaining.stream()
+        if (line.collectorNumber().isPresent() && !remaining.isEmpty()) {
+            List<Card> byCollector = remaining.stream()
                     .filter(c -> Objects.equals(c.getCollectorNumber(), line.collectorNumber().get()))
                     .toList();
+            // Moxfield numbers The List (PLIST/plst) sequentially while Scryfall uses "SET-NUM"
+            if (!byCollector.isEmpty() || !"plst".equalsIgnoreCase(line.set().orElse(""))) {
+                remaining = byCollector;
+            }
         }
 
         if (CollectionUtils.size(remaining) > 1) {
             remaining = remaining.stream()
-                    .filter(c -> c.getLang().equals("en"))
+                    .filter(c -> "en".equals(c.getLang()))
                     .toList();
         }
 

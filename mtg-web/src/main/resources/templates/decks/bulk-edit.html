@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <title th:text="'Bulk Edit — ' + ${deckName}">Bulk Edit Decklist</title>
+    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <script src="/js/toast-manager.js" defer></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const textarea = document.getElementById("rawDecklist");
+            const original = document.getElementById("originalDecklistData");
+            const countBadge = document.getElementById("parsedCardCount");
+            const copyBtn = document.getElementById("copyDecklistBtn");
+            const resetBtn = document.getElementById("resetDecklistBtn");
+
+            const zoneHeaderRegex = /^(mainboard|mb|sideboard|sb|commander|commander zone|cmd|companion|maybeboard|maybe):?$/i;
+
+            function updateCardCount() {
+                if (!textarea || !countBadge) {
+                    return;
+                }
+                let total = 0;
+                for (const rawLine of textarea.value.split("\n")) {
+                    const line = rawLine.trim();
+                    if (!line || line.startsWith("//") || line.startsWith("#") || zoneHeaderRegex.test(line)) {
+                        continue;
+                    }
+                    const withoutPrefix = line.replace(/^(mb|sb|cmd|comp|maybe):\s*/i, "");
+                    const match = withoutPrefix.match(/^(\d+)[xX]?\s+/);
+                    total += match ? parseInt(match[1], 10) : 1;
+                }
+                countBadge.textContent = `${total} card${total === 1 ? "" : "s"}`;
+            }
+
+            copyBtn?.addEventListener("click", () => {
+                navigator.clipboard.writeText(textarea.value)
+                    .then(() => ToastManager.success("Decklist copied to clipboard."))
+                    .catch(() => ToastManager.error("Could not copy to clipboard."));
+            });
+
+            resetBtn?.addEventListener("click", () => {
+                if (original) {
+                    textarea.value = original.value;
+                    updateCardCount();
+                    ToastManager.info("Restored current saved decklist.");
+                }
+            });
+
+            textarea?.addEventListener("input", updateCardCount);
+            updateCardCount();
+        });
+    </script>
+</head>
+<body>
+<div th:replace="~{fragments/header :: body}"></div>
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                <h1 class="mb-0">
+                    Bulk Edit: <span th:text="${deckName}"></span>
+                </h1>
+                <a th:href="@{/user/deck/{deckId}(deckId=${deckId})}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to Deck
+                </a>
+            </div>
+
+            <div th:if="${error}" class="alert alert-danger d-flex align-items-start" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2 mt-1"></i>
+                <span th:text="${error}"></span>
+            </div>
+
+            <div th:if="${cardsNotFound != null and !cardsNotFound.isEmpty()}"
+                 class="alert alert-danger d-flex align-items-start" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2 mt-1"></i>
+                <div>
+                    <strong>No changes were saved because some cards could not be found:</strong>
+                    <ul class="mb-0 mt-1">
+                        <li th:each="line : ${cardsNotFound}" th:text="${line}"></li>
+                    </ul>
+                    <div class="small mt-2">
+                        Fix or remove the lines above and submit again, or check
+                        <em>Skip unrecognized cards</em> below to replace anyway.
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <form th:action="@{/user/deck/{deckId}/bulk-edit(deckId=${deckId})}" method="post">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <label for="rawDecklist" class="form-label fw-semibold mb-0">
+                                    Decklist (Moxfield format)
+                                </label>
+                                <span id="parsedCardCount" class="badge bg-secondary">0 cards</span>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" id="copyDecklistBtn" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-clipboard"></i> Copy
+                                </button>
+                                <button type="button" id="resetDecklistBtn" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                                </button>
+                            </div>
+                        </div>
+
+                        <textarea id="rawDecklist"
+                                  name="rawDecklist"
+                                  class="form-control card-input-area"
+                                  rows="20"
+                                  placeholder="Commander:&#10;1 Atraxa, Praetors' Voice (C16) 28&#10;&#10;Mainboard:&#10;1 Arcane Signet (C21) 234"
+                                  required
+                                  th:text="${rawDecklist}"></textarea>
+                        <textarea id="originalDecklistData" hidden th:text="${originalDecklist}"></textarea>
+
+                        <div class="form-text mt-2">
+                            Supports Moxfield format (e.g., <code>1 Lightning Bolt (STA) 42</code>),
+                            zone headers (<code>Commander:</code>, <code>Mainboard:</code>,
+                            <code>Sideboard:</code>, <code>Companion:</code>, <code>Maybeboard:</code>),
+                            and comments (<code>//</code>).
+                            Checked/proxy status is preserved for printings that stay in the same zone.
+                        </div>
+
+                        <div class="form-check mt-3">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="skipUnrecognized"
+                                   name="skipUnrecognized"
+                                   value="true">
+                            <label class="form-check-label" for="skipUnrecognized">
+                                Skip unrecognized cards instead of cancelling
+                            </label>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-arrow-repeat"></i> Replace Decklist
+                            </button>
+                            <a th:href="@{/user/deck/{deckId}(deckId=${deckId})}"
+                               class="btn btn-outline-secondary">
+                                Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<th:block th:replace="~{fragments/toast :: toastContainer}"></th:block>
+</body>
+</html>

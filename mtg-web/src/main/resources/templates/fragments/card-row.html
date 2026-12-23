@@ -4,6 +4,7 @@
         th:fragment="cardRow(cardEntry, deckView, zone, typeGroup, showCheckbox, showQuantity, showManaCost, showSetSymbol, showActions)">
     <div class="card-row"
          th:data-card-id="${cardEntry.card.id}"
+         th:data-oracle-id="${cardEntry.card.oracleId}"
          th:data-card-name="${cardEntry.card.displayName}"
          th:data-deck-id="${deckView.deckId}"
          th:data-zone="${zone.zone}"
@@ -114,16 +115,21 @@
                 </div>
             </div>
             <hr>
-            <div class="row">
+            <div class="row g-2">
                 <h6>Actions</h6>
                 <div class="col-6">
-                    <button class="btn btn-sm btn-outline-primary w-100 mb-2 move-card-open-btn">
+                    <button class="btn btn-sm btn-outline-primary w-100 move-card-open-btn">
                         Move
                     </button>
                 </div>
                 <div class="col-6">
                     <button class="btn btn-sm btn-outline-danger w-100 delete-card-btn">
                         Delete
+                    </button>
+                </div>
+                <div class="col-12">
+                    <button class="btn btn-sm btn-outline-secondary w-100 change-printing-open-btn">
+                        <i class="bi bi-images"></i> Change Printing
                     </button>
                 </div>
             </div>
@@ -179,6 +185,7 @@
                            id="moveDeckId">
                     <input type="hidden"
                            id="moveCurrentZone">
+                    <div id="moveCardError" class="text-danger small mt-2 d-none" role="alert"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button"
@@ -190,6 +197,72 @@
                             class="btn btn-primary"
                             id="confirmMoveBtn">
                         Move
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</th:block>
+<th:block th:fragment="changePrintingModal">
+    <div class="modal fade"
+         id="changePrintingModal"
+         tabindex="-1"
+         aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Change Printing</h5>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Close">
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p id="changePrintingCardName" class="fw-bold mb-2"></p>
+                    <div class="mb-3">
+                        <label for="changePrintingQtyInput" class="form-label mb-1">
+                            Quantity to switch
+                        </label>
+                        <input type="number"
+                               id="changePrintingQtyInput"
+                               class="form-control"
+                               style="max-width: 140px;"
+                               min="1"
+                               value="1">
+                        <div id="changePrintingSplitHelp" class="form-text d-none"></div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-4 text-center">
+                            <img id="changePrintingPreviewImg"
+                                 src=""
+                                 alt="Selected printing preview"
+                                 class="printing-preview-img img-fluid rounded shadow-sm d-none">
+                            <div id="changePrintingPreviewMeta" class="small text-muted mt-2"></div>
+                        </div>
+                        <div class="col-md-8">
+                            <input type="text"
+                                   id="changePrintingFilter"
+                                   class="form-control form-control-sm mb-2"
+                                   placeholder="Filter by set name or code…"
+                                   autocomplete="off">
+                            <div id="changePrintingStatus" class="small text-muted mb-2 d-none"></div>
+                            <div id="changePrintingList" class="list-group printing-list"></div>
+                        </div>
+                    </div>
+                    <div id="changePrintingError" class="text-danger small mt-2 d-none" role="alert"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="button"
+                            class="btn btn-primary"
+                            id="confirmChangePrintingBtn"
+                            disabled>
+                        Switch Printing
                     </button>
                 </div>
             </div>

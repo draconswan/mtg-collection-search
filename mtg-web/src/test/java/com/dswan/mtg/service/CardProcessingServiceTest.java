@@ -3,6 +3,7 @@ package com.dswan.mtg.service;
 import com.dswan.mtg.domain.ParsedCardLine;
 import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.CardEntry;
+import com.dswan.mtg.domain.cards.Deck;
 import com.dswan.mtg.domain.cards.DeckZone;
 import com.dswan.mtg.entity.CardEntity;
 import com.dswan.mtg.mapper.CardMapper;
@@ -433,6 +434,28 @@ class CardProcessingServiceTest {
         assertThat(result).isEqualTo(c2);
     }
 
+    @Test
+    @DisplayName("chooseBestPrinting matches The List (plst) even when Moxfield sequential collector number differs")
+    void chooseBestPrinting_fallsBackForPlstCollectorNumber() {
+        Card sokPrint = card("Rune-Tail, Kitsune Ascendant // Rune-Tail's Essence", "sok", null, "expansion", null, "W", "27", "rare", null);
+        sokPrint.setLang("en");
+        Card plstPrint = card("Rune-Tail, Kitsune Ascendant // Rune-Tail's Essence", "plst", null, "masters", null, "W", "SOK-27", "rare", null);
+        plstPrint.setLang("en");
+
+        ParsedCardLine line = new ParsedCardLine(
+                1,
+                "Rune-Tail, Kitsune Ascendant / Rune-Tail's Essence",
+                DeckZone.MAINBOARD,
+                Optional.of("plst"),
+                Optional.of("660"),
+                "1 Rune-Tail, Kitsune Ascendant / Rune-Tail's Essence (PLIST) 660"
+        );
+
+        Card result = CardProcessingService.chooseBestPrinting(List.of(sokPrint, plstPrint), line);
+
+        assertThat(result).isEqualTo(plstPrint);
+    }
+
     // ------------------------------------------------------------
     // buildDecklist
     // ------------------------------------------------------------
@@ -526,5 +549,86 @@ class CardProcessingServiceTest {
 
         assertThat(result.getZones()).hasSize(1);
         assertThat(result.getCardsNotFound()).isEmpty();
+    }
+
+    // ------------------------------------------------------------
+    // exportDecklist & resolveDecklistCards
+    // ------------------------------------------------------------
+
+    @Test
+    @DisplayName("exportDecklist outputs Moxfield format ordered by zone and round-trips through parseLines")
+    void exportDecklist_formatsZonesAndRoundTrips() {
+        Card commander = card("Atraxa, Praetors' Voice", "c16", null, null, null, null, "28", "mythic", null);
+        commander.setQuantity(1);
+        commander.setLocation("command_zone");
+
+        Card mainBolt = card("Lightning Bolt", "sta", null, null, null, null, "42", "rare", null);
+        mainBolt.setQuantity(2);
+        mainBolt.setLocation("mainboard");
+
+        Card mainSignet = card("Arcane Signet", "c21", null, null, null, null, "234", "common", null);
+        mainSignet.setQuantity(1);
+        mainSignet.setLocation("mainboard");
+
+        Card sideBolt = card("Lightning Bolt", "sta", null, null, null, null, "42", "rare", null);
+        sideBolt.setQuantity(1);
+        sideBolt.setLocation("sideboard");
+
+        Deck deck = new Deck();
+        deck.setCards(List.of(sideBolt, mainBolt, commander, mainSignet));
+
+        String exported = service.exportDecklist(deck);
+
+        assertThat(exported).isEqualTo("""
+                Commander:
+                1 Atraxa, Praetors' Voice (C16) 28
+
+                Mainboard:
+                1 Arcane Signet (C21) 234
+                2 Lightning Bolt (STA) 42
+
+                Sideboard:
+                1 Lightning Bolt (STA) 42""");
+
+        var parsed = service.parseLines(exported);
+        assertThat(parsed).hasSize(4);
+        assertThat(parsed).extracting(ParsedCardLine::zone)
+                .containsExactly(DeckZone.COMMAND_ZONE, DeckZone.MAINBOARD, DeckZone.MAINBOARD, DeckZone.SIDEBOARD);
+        assertThat(parsed).extracting(ParsedCardLine::name)
+                .containsExactly("Atraxa, Praetors' Voice", "Arcane Signet", "Lightning Bolt", "Lightning Bolt");
+    }
+
+    @Test
+    @DisplayName("resolveDecklistCards merges duplicate entries in the same zone while keeping separate zones")
+    void resolveDecklistCards_mergesSameZoneAndSeparatesZones() {
+        CardEntity bolt = new CardEntity();
+        bolt.setId(UUID.randomUUID());
+        bolt.setName("Lightning Bolt");
+        bolt.setSetCode("sta");
+        bolt.setSetType("core");
+        bolt.setCollectorNumber("42");
+        bolt.setTypeLine("Instant");
+        bolt.setLang("en");
+
+        when(repo.findAllPrintingsForCardName("lightning bolt")).thenReturn(List.of(bolt));
+        when(repo.findAllPrintingsForCardName("unknown card")).thenReturn(List.of());
+
+        String input = """
+                Mainboard:
+                1 Lightning Bolt (STA) 42
+                2 Lightning Bolt (STA) 42
+                Sideboard:
+                1 Lightning Bolt (STA) 42
+                1 Unknown Card
+                """;
+
+        var result = service.resolveDecklistCards(input);
+
+        assertThat(result.cards()).hasSize(2);
+        assertThat(result.cards().get(0).getLocation()).isEqualTo("mainboard");
+        assertThat(result.cards().get(0).getQuantity()).isEqualTo(3);
+        assertThat(result.cards().get(1).getLocation()).isEqualTo("sideboard");
+        assertThat(result.cards().get(1).getQuantity()).isEqualTo(1);
+        assertThat(result.cardsNotFound()).containsExactly("1 Unknown Card");
     }
 }

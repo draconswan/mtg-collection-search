@@ -5,8 +5,10 @@ import com.dswan.mtg.entity.CardEntity;
 import com.dswan.mtg.repository.CardRepository;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -101,6 +103,38 @@ class CardServiceTest {
         List<Card> commanderResults = service.findCards("a", "Commander", "W");
         assertEquals(List.of("Serra Angel"),
                 commanderResults.stream().map(Card::getName).toList());
+    }
+
+    @Test
+    void getPrintingsForCardFiltersMemorabiliaAndSortsNewestFirst() {
+        CardRepository repo = mock(CardRepository.class);
+        CardService service = new CardService(repo);
+
+        CardEntity oldPrint = cardEntity("Lightning Bolt", "R", null);
+        oldPrint.setOracleId("oracle-bolt");
+        oldPrint.setSetCode("lea");
+        oldPrint.setCollectorNumber("161");
+        oldPrint.setReleasedAt(LocalDate.of(1993, 8, 5));
+
+        CardEntity newPrint = cardEntity("Lightning Bolt", "R", null);
+        newPrint.setOracleId("oracle-bolt");
+        newPrint.setSetCode("sta");
+        newPrint.setCollectorNumber("42");
+        newPrint.setReleasedAt(LocalDate.of(2021, 4, 23));
+
+        CardEntity memPrint = cardEntity("Lightning Bolt", "R", null);
+        memPrint.setOracleId("oracle-bolt");
+        memPrint.setSetCode("wc99");
+        memPrint.setSetType("memorabilia");
+        memPrint.setReleasedAt(LocalDate.of(1999, 8, 4));
+
+        when(repo.findById(oldPrint.getId())).thenReturn(Optional.of(oldPrint));
+        when(repo.findDistinctPrintingsByOracleId("oracle-bolt"))
+                .thenReturn(List.of(oldPrint, memPrint, newPrint));
+
+        List<Card> printings = service.getPrintingsForCard(oldPrint.getId());
+        assertEquals(List.of("sta", "lea"),
+                printings.stream().map(Card::getSet).toList());
     }
 
     private static CardEntity cardEntity(String name, String color, String legalities) {

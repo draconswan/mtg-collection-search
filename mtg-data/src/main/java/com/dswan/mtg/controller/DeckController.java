@@ -85,6 +85,20 @@ public class DeckController {
         return ResponseEntity.status(400).body("Failed to move card");
     }
 
+    @PostMapping("/{deckId}/change-printing")
+    public ResponseEntity<?> changePrinting(@PathVariable String deckId,
+                                            @RequestParam String currentCardId,
+                                            @RequestParam String targetCardId,
+                                            @RequestParam Integer quantity,
+                                            @RequestParam String zone) {
+        try {
+            deckService.changePrinting(deckId, currentCardId, targetCardId, quantity, zone);
+            return ResponseEntity.ok().build();
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(ex.getMessage());
+        }
+    }
+
     @PostMapping("/{deckId}/update-checked-existing")
     public ResponseEntity<Boolean> updateCheckedExisting(@PathVariable UUID deckId,
                                                          @RequestParam UUID cardId,

@@ -314,6 +314,9 @@ public class DeckService {
             CardEntity card = cardRepository.findById(cardUUID).orElseThrow(() -> new RuntimeException(String.format(CARD_WITH_ID_NOT_FOUND, cardId)));
             DeckZone targetZone = DeckZone.fromString(targetZoneRaw);
             DeckZone currentZone = DeckZone.fromString(currentZoneRaw);
+            if (targetZone == currentZone) {
+                throw new IllegalArgumentException("Target zone must be different from the current zone");
+            }
             DeckCardId currentId = new DeckCardId();
             currentId.setDeckId(deckUUID);
             currentId.setCardId(cardUUID);
@@ -360,6 +363,97 @@ public class DeckService {
         } catch (Exception ex) {
             log.error("Failed to move card {} in deck {}: {}", cardId, deckId, ex.getMessage());
             return false;
+        }
+    }
+
+    @Transactional
+    public void changePrinting(String deckId, String currentCardId, String targetCardId, int quantity, String zoneRaw) {
+        UUID deckUUID = UUID.fromString(deckId);
+        UUID currentCardUUID = UUID.fromString(currentCardId);
+        UUID targetCardUUID = UUID.fromString(targetCardId);
+        if (currentCardUUID.equals(targetCardUUID)) {
+            throw new IllegalArgumentException("Target printing must be different from the current printing");
+        }
+
+        DeckEntity deck = deckRepository.findById(deckUUID)
+                .orElseThrow(() -> new IllegalArgumentException(String.format(DECK_WITH_ID_NOT_FOUND, deckId)));
+        CardEntity currentCard = cardRepository.findById(currentCardUUID)
+                .orElseThrow(() -> new IllegalArgumentException(String.format(CARD_WITH_ID_NOT_FOUND, currentCardId)));
+        CardEntity targetCard = cardRepository.findById(targetCardUUID)
+                .orElseThrow(() -> new IllegalArgumentException(String.format(CARD_WITH_ID_NOT_FOUND, targetCardId)));
+
+        if (currentCard.getOracleId() != null
+                && targetCard.getOracleId() != null
+                && !currentCard.getOracleId().equals(targetCard.getOracleId())) {
+            throw new IllegalArgumentException("Target printing must belong to the same card");
+        }
+
+        String normalizedZone = DeckZone.fromString(zoneRaw).name().toLowerCase();
+        DeckCardId sourceId = new DeckCardId();
+        sourceId.setDeckId(deckUUID);
+        sourceId.setCardId(currentCardUUID);
+        sourceId.setLocation(normalizedZone);
+        DeckCardEntity source = deckCardRepository.findById(sourceId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        String.format("Card %s not found in deck %s (%s)", currentCardId, deckId, normalizedZone)));
+
+        int currentQty = source.getQuantity();
+        if (quantity < 1 || quantity > currentQty) {
+            throw new IllegalArgumentException("Quantity to switch must be between 1 and " + currentQty);
+        }
+
+        boolean sourceCheckedNonProxy = Boolean.TRUE.equals(source.getChecked()) && !Boolean.TRUE.equals(source.getProxy());
+        boolean sourceChecked = Boolean.TRUE.equals(source.getChecked());
+        boolean sourceProxy = Boolean.TRUE.equals(source.getProxy());
+
+        int remaining = currentQty - quantity;
+        if (remaining == 0) {
+            deckCardRepository.delete(source);
+        } else {
+            source.setQuantity(remaining);
+            deckCardRepository.save(source);
+        }
+
+        if (sourceCheckedNonProxy) {
+            var oldCollection = getOrCreateCollection(deck.getUserEntity(), currentCard);
+            adjustAssignment(oldCollection.getId(), deckUUID, -quantity);
+        }
+
+        DeckCardId targetId = new DeckCardId();
+        targetId.setDeckId(deckUUID);
+        targetId.setCardId(targetCardUUID);
+        targetId.setLocation(normalizedZone);
+        DeckCardEntity existingTarget = deckCardRepository.findById(targetId).orElse(null);
+
+        if (existingTarget != null) {
+            int mergedQty = existingTarget.getQuantity() + quantity;
+            existingTarget.setQuantity(mergedQty);
+            deckCardRepository.save(existingTarget);
+            if (Boolean.TRUE.equals(existingTarget.getChecked()) && !Boolean.TRUE.equals(existingTarget.getProxy())) {
+                var targetCollection = getOrCreateCollection(deck.getUserEntity(), targetCard);
+                if (targetCollection.getQuantity() < mergedQty) {
+                    targetCollection.setQuantity(mergedQty);
+                    userCardCollectionRepository.save(targetCollection);
+                }
+                adjustAssignment(targetCollection.getId(), deckUUID, quantity);
+            }
+        } else {
+            DeckCardEntity newEntry = new DeckCardEntity();
+            newEntry.setId(targetId);
+            newEntry.setDeckEntity(deck);
+            newEntry.setCard(targetCard);
+            newEntry.setQuantity(quantity);
+            newEntry.setChecked(sourceChecked);
+            newEntry.setProxy(sourceProxy);
+            deckCardRepository.save(newEntry);
+            if (sourceCheckedNonProxy) {
+                var targetCollection = getOrCreateCollection(deck.getUserEntity(), targetCard);
+                if (targetCollection.getQuantity() < quantity) {
+                    targetCollection.setQuantity(quantity);
+                    userCardCollectionRepository.save(targetCollection);
+                }
+                adjustAssignment(targetCollection.getId(), deckUUID, quantity);
+            }
         }
     }
 

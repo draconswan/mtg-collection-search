@@ -2,6 +2,7 @@ package com.dswan.mtg.mapper;
 
 import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.Deck;
+import com.dswan.mtg.domain.cards.DeckZone;
 import com.dswan.mtg.entity.DeckCardEntity;
 import com.dswan.mtg.entity.DeckCardId;
 import com.dswan.mtg.entity.DeckEntity;
@@ -73,17 +74,17 @@ public class DeckMapper {
     }
 
     public static void syncCards(DeckEntity entity, Deck domain) {
-        // Combine foil + non-foil entries into a single line
+        // Combine duplicate entries within the same zone
         Map<String, Card> normalized = domain.getCards().stream()
                 .collect(Collectors.toMap(
-                        Card::getId,
+                        c -> cardZoneKey(c.getId(), c.getLocation()),
                         c -> {
                             Card copy = new Card();
                             copy.setId(c.getId());
                             copy.setQuantity(c.getQuantity());
                             copy.setChecked(c.isChecked());
                             copy.setProxy(c.isProxy());
-                            copy.setLocation(c.getLocation());
+                            copy.setLocation(normalizeZone(c.getLocation()));
                             return copy;
                         },
                         (a, b) -> {
@@ -91,16 +92,19 @@ public class DeckMapper {
                             return a;
                         }
                 ));
-        // Remove cards not in incoming deck
+        // Remove cards not in incoming deck (matched by cardId + zone)
         entity.getCards().removeIf(existing ->
-                normalized.values().stream()
-                        .noneMatch(c -> c.getId().equals(existing.getCard().getId().toString()))
+                !normalized.containsKey(cardZoneKey(
+                        existing.getCard().getId().toString(),
+                        existing.getId().getLocation()))
         );
         // Add or update incoming cards
         for (Card card : normalized.values()) {
             UUID cardId = UUID.fromString(card.getId());
+            String location = normalizeZone(card.getLocation());
             entity.getCards().stream()
-                    .filter(e -> e.getCard().getId().equals(cardId))
+                    .filter(e -> e.getCard().getId().equals(cardId)
+                            && normalizeZone(e.getId().getLocation()).equals(location))
                     .findFirst()
                     .ifPresentOrElse(
                             e -> {
@@ -116,7 +120,7 @@ public class DeckMapper {
                                 DeckCardId id = new DeckCardId();
                                 id.setDeckId(entity.getId());
                                 id.setCardId(cardId);
-                                id.setLocation(card.getLocation());
+                                id.setLocation(location);
                                 newCard.setId(id);
 
                                 newCard.setQuantity(card.getQuantity());
@@ -127,5 +131,13 @@ public class DeckMapper {
                             }
                     );
         }
+    }
+
+    private static String normalizeZone(String location) {
+        return DeckZone.fromNullableString(location).name().toLowerCase();
+    }
+
+    private static String cardZoneKey(String cardId, String location) {
+        return cardId + "|" + normalizeZone(location);
     }
 }

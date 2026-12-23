@@ -73,4 +73,21 @@ public interface CardRepository extends JpaRepository<CardEntity, UUID> {
     List<CardEntity> findAllPrintingsByPartialName(@Param("namePart") String namePart);
 
     List<CardEntity> findByOracleId(String oracleId);
+
+    @Query(value = """
+            SELECT DISTINCT ON (set_code, collector_number)
+                   *
+            FROM card
+            WHERE oracle_id = :oracleId
+            ORDER BY
+                set_code,
+                collector_number,
+                CASE
+                    WHEN lang = 'en' THEN 1
+                    WHEN lang = 'ja' THEN 2
+                    ELSE 3
+                END,
+                id
+            """, nativeQuery = true)
+    List<CardEntity> findDistinctPrintingsByOracleId(@Param("oracleId") String oracleId);
 }

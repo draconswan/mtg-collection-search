@@ -1,5 +1,8 @@
 const CardRowActions = (() => {
     let activeRow = null;
+    let printingContext = null;
+    let availablePrintings = [];
+    let selectedPrintingId = null;
 
     // --------------------------
     // Context
@@ -35,24 +38,10 @@ const CardRowActions = (() => {
             body: new URLSearchParams(body)
         });
         if (!response.ok) {
-            throw new Error(`Request failed: ${response.status}`);
+            const text = await response.text().catch(() => "");
+            throw new Error(text || `Request failed: ${response.status}`);
         }
         return response;
-    }
-
-    function updateQuantityDisplay(row, quantity, proxyCount) {
-        // row.dataset.quantity = quantity;
-        // row.dataset.proxyCount = proxyCount;
-        // const quantityEl = row.querySelector(".quantity-value");
-        // const proxyEl = row.querySelector(".proxy-count");
-        // quantityEl.textContent = quantity;
-        // if (proxyCount > 0) {
-        //     proxyEl.textContent = ` (${proxyCount}P)`;
-        //     proxyEl.style.display = "";
-        // } else {
-        //     proxyEl.textContent = "";
-        //     proxyEl.style.display = "none";
-        // }
     }
 
     function updateRowQuantity(row, quantity) {
@@ -119,16 +108,361 @@ const CardRowActions = (() => {
     // Move
     // --------------------------
 
+    function showMoveError(message) {
+        const errorEl = document.getElementById("moveCardError");
+        if (!errorEl) {
+            return;
+        }
+        if (message) {
+            errorEl.textContent = message;
+            errorEl.classList.remove("d-none");
+        } else {
+            errorEl.textContent = "";
+            errorEl.classList.add("d-none");
+        }
+    }
+
     function openMoveDialog() {
         const ctx = getContext();
+        if (!ctx) {
+            return;
+        }
         document.getElementById("moveCardId").value = ctx.cardId;
         document.getElementById("moveDeckId").value = ctx.deckId;
         document.getElementById("moveCurrentZone").value = ctx.zone;
         document.getElementById("moveCardName").textContent = ctx.cardName;
+
+        const qtyInput = document.getElementById("moveQtyInput");
+        qtyInput.min = "1";
+        qtyInput.max = String(ctx.quantity);
+        qtyInput.value = String(ctx.quantity);
+
+        const zoneSelect = document.getElementById("moveZoneSelect");
+        const currentZoneUpper = (ctx.zone || "").toUpperCase();
+        let firstAvailable = null;
+        Array.from(zoneSelect.options).forEach(opt => {
+            const isCurrent = opt.value.toUpperCase() === currentZoneUpper;
+            opt.disabled = isCurrent;
+            if (!isCurrent && firstAvailable === null) {
+                firstAvailable = opt.value;
+            }
+        });
+        if (firstAvailable !== null) {
+            zoneSelect.value = firstAvailable;
+        }
+
+        const confirmBtn = document.getElementById("confirmMoveBtn");
+        if (confirmBtn) {
+            confirmBtn.disabled = firstAvailable === null;
+        }
+        showMoveError(firstAvailable === null ? "No other zones available for this format." : "");
+
         const modal = bootstrap.Modal.getOrCreateInstance(
             document.getElementById("moveCardModal")
         );
         modal.show();
+    }
+
+    async function confirmMoveCard() {
+        const cardId = document.getElementById("moveCardId").value;
+        const deckId = document.getElementById("moveDeckId").value;
+        const currentZone = document.getElementById("moveCurrentZone").value;
+        const targetZone = document.getElementById("moveZoneSelect").value;
+        const qtyInput = document.getElementById("moveQtyInput");
+        const quantity = parseInt(qtyInput.value, 10);
+        const maxQty = parseInt(qtyInput.max || "0", 10);
+
+        if (Number.isNaN(quantity) || quantity < 1 || (maxQty > 0 && quantity > maxQty)) {
+            showMoveError(`Enter a quantity between 1 and ${maxQty}.`);
+            return;
+        }
+        if (!targetZone || targetZone.toUpperCase() === (currentZone || "").toUpperCase()) {
+            showMoveError("Choose a different zone to move this card to.");
+            return;
+        }
+
+        const confirmBtn = document.getElementById("confirmMoveBtn");
+        if (confirmBtn) {
+            confirmBtn.disabled = true;
+        }
+        showMoveError("");
+
+        try {
+            await post(
+                `/api/v1/decks/${encodeURIComponent(deckId)}/update-zone`,
+                {
+                    cardId,
+                    quantity,
+                    currentZone,
+                    targetZone
+                }
+            );
+            bootstrap.Modal.getInstance(document.getElementById("moveCardModal"))?.hide();
+            if (typeof ToastManager !== "undefined") {
+                ToastManager.success("Card moved. Reloading…");
+            }
+            setTimeout(() => location.reload(), 400);
+        } catch (err) {
+            showMoveError(err.message || "Failed to move card.");
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+            }
+        }
+    }
+
+    // --------------------------
+    // Change Printing
+    // --------------------------
+
+    function showPrintingError(message) {
+        const errorEl = document.getElementById("changePrintingError");
+        if (!errorEl) {
+            return;
+        }
+        if (message) {
+            errorEl.textContent = message;
+            errorEl.classList.remove("d-none");
+        } else {
+            errorEl.textContent = "";
+            errorEl.classList.add("d-none");
+        }
+    }
+
+    function updatePrintingPreview(printing) {
+        const img = document.getElementById("changePrintingPreviewImg");
+        const meta = document.getElementById("changePrintingPreviewMeta");
+        if (!img || !meta) {
+            return;
+        }
+        const imgUrl = printing?.imageUris?.normal || printing?.imageUris?.small || "";
+        if (imgUrl) {
+            img.src = imgUrl;
+            img.classList.remove("d-none");
+        } else {
+            img.src = "";
+            img.classList.add("d-none");
+        }
+        if (printing) {
+            const setCode = (printing.set || "").toUpperCase();
+            const parts = [
+                printing.setName ? `${printing.setName} (${setCode})` : setCode,
+                printing.collectorNumber ? `#${printing.collectorNumber}` : "",
+                printing.releasedAt || ""
+            ].filter(Boolean);
+            const price = printing.prices?.usd ? `$${printing.prices.usd}` : null;
+            meta.textContent = price ? `${parts.join(" · ")} · ${price}` : parts.join(" · ");
+        } else {
+            meta.textContent = "";
+        }
+    }
+
+    function updateConfirmPrintingButton() {
+        const btn = document.getElementById("confirmChangePrintingBtn");
+        if (!btn) {
+            return;
+        }
+        const validSelection = Boolean(
+            printingContext
+            && selectedPrintingId
+            && selectedPrintingId !== printingContext.cardId
+        );
+        btn.disabled = !validSelection;
+    }
+
+    function renderPrintingList() {
+        const listEl = document.getElementById("changePrintingList");
+        const statusEl = document.getElementById("changePrintingStatus");
+        const filterInput = document.getElementById("changePrintingFilter");
+        if (!listEl || !printingContext) {
+            return;
+        }
+
+        const query = (filterInput?.value || "").trim().toLowerCase();
+        const filtered = availablePrintings.filter(p => {
+            if (!query) {
+                return true;
+            }
+            const setName = (p.setName || "").toLowerCase();
+            const setCode = (p.set || "").toLowerCase();
+            const collector = (p.collectorNumber || "").toLowerCase();
+            return setName.includes(query) || setCode.includes(query) || collector.includes(query);
+        });
+
+        listEl.replaceChildren();
+        if (filtered.length === 0) {
+            if (statusEl) {
+                statusEl.textContent = "No matching printings found.";
+                statusEl.classList.remove("d-none");
+            }
+            return;
+        }
+
+        if (statusEl) {
+            statusEl.classList.add("d-none");
+        }
+
+        filtered.forEach(printing => {
+            const isCurrent = printing.id === printingContext.cardId;
+            const isSelected = printing.id === selectedPrintingId;
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-2";
+            if (isSelected && !isCurrent) {
+                button.classList.add("active");
+            }
+
+            const left = document.createElement("div");
+            left.className = "d-flex align-items-center gap-2 min-w-0";
+
+            const icon = document.createElement("img");
+            const setCode = (printing.set || "").toLowerCase();
+            const rarity = (printing.rarity || "common").toLowerCase();
+            icon.src = `/set-icon/${encodeURIComponent(setCode)}.svg?rarity=${encodeURIComponent(rarity)}`;
+            icon.alt = setCode.toUpperCase();
+            icon.className = "printing-item-icon";
+            left.appendChild(icon);
+
+            const text = document.createElement("div");
+            text.className = "text-start text-truncate";
+
+            const title = document.createElement("div");
+            title.className = "fw-semibold text-truncate";
+            title.textContent = `${printing.setName || setCode.toUpperCase()} (${setCode.toUpperCase()}) #${printing.collectorNumber || ""}`;
+
+            const subtitle = document.createElement("div");
+            subtitle.className = isSelected && !isCurrent ? "small text-white-50" : "small text-muted";
+            const subParts = [printing.releasedAt || ""];
+            if (printing.rarity) {
+                subParts.push(printing.rarity);
+            }
+            text.appendChild(title);
+            subtitle.textContent = subParts.filter(Boolean).join(" · ");
+            text.appendChild(subtitle);
+            left.appendChild(text);
+
+            const right = document.createElement("div");
+            right.className = "d-flex align-items-center gap-2 flex-shrink-0";
+
+            if (printing.prices?.usd) {
+                const price = document.createElement("span");
+                price.className = isSelected && !isCurrent ? "small text-white" : "small text-muted";
+                price.textContent = `$${printing.prices.usd}`;
+                right.appendChild(price);
+            }
+
+            if (isCurrent) {
+                const badge = document.createElement("span");
+                badge.className = "badge bg-secondary";
+                badge.textContent = "Current";
+                right.appendChild(badge);
+            }
+
+            button.appendChild(left);
+            button.appendChild(right);
+
+            button.addEventListener("click", () => {
+                updatePrintingPreview(printing);
+                if (isCurrent) {
+                    selectedPrintingId = null;
+                } else {
+                    selectedPrintingId = printing.id;
+                }
+                updateConfirmPrintingButton();
+                renderPrintingList();
+            });
+
+            listEl.appendChild(button);
+        });
+    }
+
+    async function openChangePrintingDialog() {
+        const ctx = getContext();
+        if (!ctx) {
+            return;
+        }
+        printingContext = ctx;
+        availablePrintings = [];
+        selectedPrintingId = null;
+
+        document.getElementById("changePrintingCardName").textContent = ctx.cardName;
+        const qtyInput = document.getElementById("changePrintingQtyInput");
+        qtyInput.min = "1";
+        qtyInput.max = String(ctx.quantity);
+        qtyInput.value = String(ctx.quantity);
+        qtyInput.disabled = ctx.quantity <= 1;
+
+        const splitHelp = document.getElementById("changePrintingSplitHelp");
+        if (ctx.quantity > 1) {
+            splitHelp.textContent = `Currently ${ctx.quantity} copies in this row. Enter fewer than ${ctx.quantity} to split into a separate row.`;
+            splitHelp.classList.remove("d-none");
+        } else {
+            splitHelp.textContent = "";
+            splitHelp.classList.add("d-none");
+        }
+
+        document.getElementById("changePrintingFilter").value = "";
+        document.getElementById("changePrintingList").replaceChildren();
+        const statusEl = document.getElementById("changePrintingStatus");
+        statusEl.textContent = "Loading printings…";
+        statusEl.classList.remove("d-none");
+        showPrintingError("");
+        updatePrintingPreview(null);
+        updateConfirmPrintingButton();
+
+        const modalEl = document.getElementById("changePrintingModal");
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+
+        try {
+            const response = await fetch(`/api/v1/cards/${encodeURIComponent(ctx.cardId)}/printings`);
+            if (!response.ok) {
+                throw new Error(`Failed to load printings (${response.status})`);
+            }
+            availablePrintings = await response.json();
+            const currentPrinting = availablePrintings.find(p => p.id === ctx.cardId) || availablePrintings[0];
+            updatePrintingPreview(currentPrinting || null);
+            renderPrintingList();
+        } catch (err) {
+            statusEl.classList.add("d-none");
+            showPrintingError(err.message || "Unable to load printings.");
+        }
+    }
+
+    async function confirmChangePrinting() {
+        if (!printingContext || !selectedPrintingId) {
+            return;
+        }
+        const qtyInput = document.getElementById("changePrintingQtyInput");
+        const quantity = parseInt(qtyInput.value, 10);
+        if (Number.isNaN(quantity) || quantity < 1 || quantity > printingContext.quantity) {
+            showPrintingError(`Enter a quantity between 1 and ${printingContext.quantity}.`);
+            return;
+        }
+
+        const btn = document.getElementById("confirmChangePrintingBtn");
+        btn.disabled = true;
+        showPrintingError("");
+
+        try {
+            await post(
+                `/api/v1/decks/${encodeURIComponent(printingContext.deckId)}/change-printing`,
+                {
+                    currentCardId: printingContext.cardId,
+                    targetCardId: selectedPrintingId,
+                    quantity,
+                    zone: printingContext.zone
+                }
+            );
+            const modalEl = document.getElementById("changePrintingModal");
+            bootstrap.Modal.getInstance(modalEl)?.hide();
+            if (typeof ToastManager !== "undefined") {
+                ToastManager.success("Printing updated. Reloading…");
+            }
+            setTimeout(() => location.reload(), 400);
+        } catch (err) {
+            showPrintingError(err.message || "Failed to change printing.");
+            updateConfirmPrintingButton();
+        }
     }
 
     // --------------------------
@@ -136,33 +470,33 @@ const CardRowActions = (() => {
     // --------------------------
 
     function handleClick(event) {
-
         const deleteBtn = event.target.closest(".delete-card-btn");
-
         if (deleteBtn) {
-            deleteCard(deleteBtn);
+            deleteCard();
             return;
         }
 
         const moveBtn = event.target.closest(".move-card-open-btn");
-
         if (moveBtn) {
-            openMoveDialog(moveBtn);
+            openMoveDialog();
+            return;
+        }
+
+        const printingBtn = event.target.closest(".change-printing-open-btn");
+        if (printingBtn) {
+            openChangePrintingDialog();
             return;
         }
 
         const incQtyBtn = event.target.closest(".quantity-increase-btn");
-
         if (incQtyBtn) {
-            increaseQuantity(incQtyBtn);
+            increaseQuantity();
             return;
         }
 
         const decQtyBtn = event.target.closest(".quantity-decrease-btn");
-
         if (decQtyBtn) {
-            decreaseQuantity(decQtyBtn);
-            return;
+            decreaseQuantity();
         }
     }
 
@@ -209,12 +543,26 @@ const CardRowActions = (() => {
             });
     }
 
+    function initMoveCardModal() {
+        document.getElementById("confirmMoveBtn")
+            ?.addEventListener("click", confirmMoveCard);
+    }
+
+    function initChangePrintingModal() {
+        document.getElementById("changePrintingFilter")
+            ?.addEventListener("input", renderPrintingList);
+        document.getElementById("confirmChangePrintingBtn")
+            ?.addEventListener("click", confirmChangePrinting);
+    }
+
     // --------------------------
     // Init
     // --------------------------
 
     function init() {
         initPopovers();
+        initMoveCardModal();
+        initChangePrintingModal();
         document.addEventListener("click", handleClick);
     }
 

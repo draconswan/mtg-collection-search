@@ -39,13 +39,13 @@ public class RefreshWebSocketController {
         // Run async so we don't block the WebSocket thread
         CompletableFuture.runAsync(() -> {
             messagingTemplate.convertAndSend("/topic/refresh-status", new StatusMessage("Starting refresh"));
-            UpdateResult result = databasePopulationService.checkAndUpdateDatabase(request.isForce());
-            messagingTemplate.convertAndSend("/topic/refresh-status", new StatusMessage("Card data updated"));
             if (request.isUpdateSets()) {
                 messagingTemplate.convertAndSend("/topic/refresh-status", new StatusMessage("Updating set metadata"));
                 scryfallSetSyncService.syncSets();
                 messagingTemplate.convertAndSend("/topic/refresh-status", new StatusMessage("Set metadata updated."));
             }
+            UpdateResult result = databasePopulationService.checkAndUpdateDatabase(request.isForce());
+            messagingTemplate.convertAndSend("/topic/refresh-status", new StatusMessage("Card data updated"));
             messagingTemplate.convertAndSend("/topic/refresh-status", result); // final result object
         });
     }

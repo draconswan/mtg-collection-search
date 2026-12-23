@@ -8,9 +8,11 @@ import com.dswan.mtg.repository.CardRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,6 +45,23 @@ public class CardService {
                 .stream()
                 .map(CardMapper::toDomain)
                 .filter(card -> matchesFormatLegality(card, legalityKey))
+                .toList();
+    }
+
+    public List<Card> getPrintingsForCard(UUID cardId) {
+        CardEntity card = cardRepository.findById(cardId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        String.format(CardRepository.CARD_WITH_ID_NOT_FOUND, cardId)));
+        if (card.getOracleId() == null || card.getOracleId().isBlank()) {
+            return List.of(CardMapper.toDomain(card));
+        }
+        return cardRepository.findDistinctPrintingsByOracleId(card.getOracleId()).stream()
+                .filter(cardEntity -> !SET_TYPE_FILTER.contains(cardEntity.getSetType()))
+                .sorted(Comparator
+                        .comparing(CardEntity::getReleasedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(CardEntity::getSetCode, Comparator.nullsLast(String::compareToIgnoreCase))
+                        .thenComparing(CardEntity::getCollectorNumber, Comparator.nullsLast(String::compareToIgnoreCase)))
+                .map(CardMapper::toDomain)
                 .toList();
     }
 
