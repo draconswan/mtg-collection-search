@@ -1,6 +1,6 @@
 package com.dswan.mtg.service;
 
-import com.dswan.mtg.domain.entity.SetEntity;
+import com.dswan.mtg.entity.SetEntity;
 import com.dswan.mtg.repository.SetRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

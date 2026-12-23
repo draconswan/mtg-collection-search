@@ -1,7 +1,7 @@
 package com.dswan.mtg.service;
 
 import com.dswan.mtg.domain.cards.DeckFormats;
-import com.dswan.mtg.domain.mapper.DeckMapper;
+import com.dswan.mtg.mapper.DeckMapper;
 import com.dswan.mtg.dto.UncheckedCardDTO;
 import com.dswan.mtg.dto.UncheckedCardView;
 import com.dswan.mtg.repository.DeckRepository;

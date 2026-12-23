@@ -3,10 +3,18 @@ package com.dswan.mtg.service;
 import com.dswan.mtg.domain.cards.CollectionOverview;
 import com.dswan.mtg.domain.cards.UserCardCollection;
 import com.dswan.mtg.domain.cards.UserCardDeckAssignment;
-import com.dswan.mtg.domain.entity.*;
-import com.dswan.mtg.domain.mapper.UserCardCollectionMapper;
-import com.dswan.mtg.domain.mapper.UserCardDeckAssignmentMapper;
+import com.dswan.mtg.dto.UserCollectionSummaryProjection;
+import com.dswan.mtg.entity.*;
+import com.dswan.mtg.mapper.UserCardCollectionMapper;
+import com.dswan.mtg.mapper.UserCardDeckAssignmentMapper;
 import com.dswan.mtg.repository.*;
+import com.dswan.mtg.repository.collection.UserCardCollectionRepository;
+import com.dswan.mtg.repository.collection.UserCardDeckAssignmentRepository;
+import com.dswan.mtg.repository.collection.UserCollectionQueriesRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -19,29 +27,18 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class UserCollectionService {
 
-    private final CardRepository cardRepository;
     private final DeckCardRepository deckCardRepository;
-    private final UserCardCollectionRepository collectionRepo;
-    private final UserCardDeckAssignmentRepository assignmentRepo;
+    private final UserCardCollectionRepository collectionRepository;
+    private final UserCardDeckAssignmentRepository deckAssignmentRepository;
+    private final UserCollectionQueriesRepository userCollectionQueriesRepository;
     private final DataVersionRepository dataVersionRepository;
-
-    public UserCollectionService(CardRepository cardRepository,
-                                 DeckCardRepository deckCardRepository,
-                                 UserCardCollectionRepository collectionRepo,
-                                 UserCardDeckAssignmentRepository assignmentRepo,
-                                 DataVersionRepository dataVersionRepository) {
-        this.cardRepository = cardRepository;
-        this.deckCardRepository = deckCardRepository;
-        this.collectionRepo = collectionRepo;
-        this.assignmentRepo = assignmentRepo;
-        this.dataVersionRepository = dataVersionRepository;
-    }
 
     public CollectionOverview getUserCollectionOverview(Long userId) {
         // 1. Load all collection entries for the user
-        var collection = collectionRepo.findByUserId(userId);
+        var collection = collectionRepository.findByUserEntityId(userId);
 
         if (collection.isEmpty()) {
             return new CollectionOverview(
@@ -150,9 +147,14 @@ public class UserCollectionService {
         );
     }
 
+    public Page<UserCollectionSummaryProjection> getUserCollectionDetails(Long userId, int page, int size) {
+        Page<UserCollectionSummaryProjection> summaryByUserId = userCollectionQueriesRepository.findSummaryByUserId(userId, PageRequest.of(page, size));
+        return summaryByUserId;
+    }
+
     @Transactional
-    public UserCardCollection addOrUpdateCollection(User user, CardEntity card, int quantity) {
-        var existing = collectionRepo.findByUserAndCard(user, card);
+    public UserCardCollection addOrUpdateCollection(UserEntity userEntity, CardEntity card, int quantity) {
+        var existing = collectionRepository.findByUserEntityAndCard(userEntity, card);
 
         UserCardCollectionEntity entity;
         if (existing.isPresent()) {
@@ -160,20 +162,20 @@ public class UserCollectionService {
             entity.setQuantity(entity.getQuantity() + quantity);
         } else {
             entity = new UserCardCollectionEntity();
-            entity.setUser(user);
+            entity.setUserEntity(userEntity);
             entity.setCard(card);
             entity.setQuantity(quantity);
         }
 
-        return UserCardCollectionMapper.toDomain(collectionRepo.save(entity));
+        return UserCardCollectionMapper.toDomain(collectionRepository.save(entity));
     }
 
     @Transactional
     public UserCardDeckAssignment assignToDeck(UUID collectionId, UUID deckId, int quantity) {
-        var col = collectionRepo.findById(collectionId)
+        var col = collectionRepository.findById(collectionId)
                 .orElseThrow(() -> new IllegalArgumentException("Collection entry not found"));
 
-        int assigned = assignmentRepo.findByUserCollectionId(collectionId)
+        int assigned = deckAssignmentRepository.findByUserCollectionId(collectionId)
                 .stream()
                 .mapToInt(UserCardDeckAssignmentEntity::getAssignedQuantity)
                 .sum();
@@ -187,7 +189,7 @@ public class UserCollectionService {
         assignment.setDeckId(deckId);
         assignment.setAssignedQuantity(quantity);
 
-        return UserCardDeckAssignmentMapper.toDomain(assignmentRepo.save(assignment));
+        return UserCardDeckAssignmentMapper.toDomain(deckAssignmentRepository.save(assignment));
     }
 
     private BigDecimal extractPrice(String pricesJson) {

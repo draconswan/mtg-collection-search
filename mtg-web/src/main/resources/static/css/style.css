@@ -1,262 +1,147 @@
-.page-header {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-
-    z-index: 1050; /* above everything else */
-}
-
-body {
-    padding-top: 70px;
-}
-
 /* ---------------------------------------------
-   GRID & COLUMN LAYOUT
---------------------------------------------- */
-#checklist-grid {
-    display: flex;
-    flex-wrap: wrap;
-}
-
-.checklist-column {
-    display: flex;
-    flex-direction: column;
-}
-
-.single-column .checklist-column {
-    flex: 0 0 100% !important;
-    max-width: 100% !important;
-}
-
-/* ---------------------------------------------
-   SET TITLES
---------------------------------------------- */
-.set-title {
-    min-height: 3em;
-    display: flex;
-    align-items: center;
-    font-size: 1.4rem;
-    font-weight: 600;
-}
-
-/* ---------------------------------------------
-   TABLE COLUMN WIDTHS
---------------------------------------------- */
-.checkbox-col {
-    width: 25px;
-    min-width: 25px;
-    max-width: 25px;
-}
-
-.rarity-col {
-    width: 80px;
-    min-width: 80px;
-    max-width: 80px;
-}
-
-.color-col {
-    width: 130px;
-    min-width: 130px;
-    max-width: 130px;
-}
-
-.price-col {
-    width: 130px;
-    min-width: 130px;
-    max-width: 130px;
-    white-space: nowrap;
-}
-
-.table td,
-.table th {
-    vertical-align: middle;
-}
-
-.color-col img {
-    vertical-align: middle;
-}
-
-/* ---------------------------------------------
-   MAGIC-THEMED BACKGROUND & CARD STYLES
+   BASE PAGE LAYOUT
 --------------------------------------------- */
 body {
     background: url('https://www.transparenttextures.com/patterns/paper-fibers.png') repeat;
     font-family: 'Garamond', 'Georgia', serif;
     color: #2c2c2c;
+    padding-top: 70px;
 }
 
-.magic-card {
-    background: linear-gradient(to bottom right, #fdf6e3, #e0d8b0);
-    border: 2px solid #5c4422;
-    border-radius: 12px;
-    padding: 2rem;
-    box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
-    max-width: 800px;
-    margin: 2rem auto;
+body.has-footer {
+    padding-bottom: 60px;
 }
 
-.magic-header {
-    background-color: #5c4422;
-    color: #fdf6e3;
-    padding: 1rem 2rem;
-    border-bottom: 2px solid #3b2c1a;
-    border-top-left-radius: 12px;
-    border-top-right-radius: 12px;
-    font-size: 1.5rem;
-    font-weight: bold;
-    text-shadow: 1px 1px #3b2c1a;
+body.no-header {
+    padding-top: 0;
 }
 
-.magic-footer {
-    text-align: center;
-    margin-top: 2rem;
-    font-size: 0.9rem;
-    color: #6c584c;
+.page-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1050;
 }
 
-.btn-magic {
-    background-color: #5c4422;
-    color: #fdf6e3;
-    border: none;
+@media (min-width: 1600px) {
+    .container {
+        max-width: 1552px;
+    }
 }
 
-.btn-magic:hover {
-    background-color: #3b2c1a;
-    color: #fff;
+/* ---------------------------------------------
+   DECKS & DECKLIST PAGES
+--------------------------------------------- */
+.deck-header {
+    background-color: #f8f9fa;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid #dee2e6;
 }
 
-.magic-card-frame {
-    background: linear-gradient(to bottom right, #fdf6e3, #e0d8b0);
-    border: 3px solid #5c4422;
-    border-radius: 16px;
-    box-shadow: 0 0 30px rgba(0, 0, 0, 0.4);
-    max-width: 600px;
-    margin: 3rem auto;
-    padding: 1.5rem;
-    font-family: 'Garamond', 'Georgia', serif;
-    position: relative;
+.deck-table th,
+.deck-table td {
+    vertical-align: middle;
 }
 
-.card-title-bar {
-    background-color: #5c4422;
-    color: #fdf6e3;
-    font-size: 1.5rem;
-    font-weight: bold;
-    padding: 0.5rem 1rem;
-    border-radius: 12px 12px 0 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    text-shadow: 1px 1px #3b2c1a;
-}
-
-.mana-cost {
+.deck-colors {
+    background-color: #fafafa;
     font-size: 1.2rem;
 }
 
-.card-type-line {
-    background-color: #e0d8b0;
-    border-top: 2px solid #5c4422;
-    border-bottom: 2px solid #5c4422;
-    padding: 0.5rem 1rem;
-    font-style: italic;
-    color: #3b2c1a;
+.type-group-heading {
+    border-bottom: 0.5px solid rgb(51 51 51 / 40%);
 }
 
-.card-text-box {
-    background-color: #fffdf5;
-    border: 2px solid #d4c4a0;
-    padding: 1rem;
-    margin-top: 1rem;
-    border-radius: 8px;
-    font-size: 1rem;
-    color: #2c2c2c;
+.type-columns {
+    column-count: 3;
 }
 
-.card-footer {
-    text-align: center;
-    margin-top: 1.5rem;
-    font-size: 0.85rem;
-    color: #6c584c;
+.type-columns > div {
+    break-inside: avoid;
+}
+
+/* Mobile fallback */
+@media (max-width: 768px) {
+    .deck-columns,
+    .type-columns {
+        column-count: 1;
+    }
 }
 
 /* ---------------------------------------------
-   CARD PREVIEW TOOLTIP
+   CARD ROWS (DECKLIST FRAGMENT)
 --------------------------------------------- */
-/*#card-preview {*/
-/*    position: fixed;*/
-/*    pointer-events: none;*/
-/*    display: none;*/
-/*    opacity: 0;*/
-/*    transition: opacity 0.15s ease-in-out;*/
-/*    z-index: 9999;*/
-/*}*/
-
-/*#card-preview.visible {*/
-/*    display: block;*/
-/*    opacity: 1;*/
-/*}*/
-
-#card-preview img {
-    max-width: 200px;
-    height: auto;
-    display: block;
-    border-radius: 6px;
-}
-
-/* ---------------------------------------------
-   RARITY BADGES
---------------------------------------------- */
-
-.badge.rarity-common {
-    background-color: #A8A8A8;
-    color: white;
-}
-
-.badge.rarity-uncommon {
-    background-color: #C0D1D9;
-    color: black;
-}
-
-.badge.rarity-rare {
-    background-color: #D4AF37;
-    color: black;
-}
-
-.badge.rarity-mythic {
-    background-color: #B22222;
-    color: white;
-}
-
-.badge[class*="rarity-"] {
-    font-size: 0.75rem;
-    padding: 0.35em 0.55em;
-    text-transform: capitalize;
-}
-
-/* ---------------------------------------------
-   COLLAPSIBLE SETS
---------------------------------------------- */
-table.collapsed tbody {
-    display: none;
-}
-
-.toggle-set {
-    white-space: nowrap;
-}
-
-.toggle-icon {
-    transition: transform 0.2s ease;
-}
-
 .card-row {
     display: flex;
     align-items: center;
+    width: 100%;
+    height: 30px;
     padding: 2px 0;
     gap: 0.5rem;
 }
 
+.card-col-checkbox {
+    display: flex;
+    align-items: center;
+}
+
+.card-col-qty {
+    width: 20px;
+    flex-shrink: 0;
+    text-align: right;
+}
+
+.card-col-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.card-col-cost {
+    text-align: right;
+}
+
+.card-col-set {
+    min-width: 22px;
+    text-align: center;
+}
+
+.card-col-set > img {
+    max-height: 26px;
+}
+
+.card-col-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+}
+
+.card-actions-trigger {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 10px;
+    line-height: 1;
+}
+
+.card-link,
+.card-link:visited,
+.card-link:active {
+    text-decoration: none;
+    color: inherit;
+}
+
+.card-link:hover {
+    text-decoration: underline;
+}
+
+/* ---------------------------------------------
+   TRI-STATE CHECKBOX
+--------------------------------------------- */
 .tri-check-visual {
     cursor: pointer;
     display: inline-flex;
@@ -292,90 +177,230 @@ table.collapsed tbody {
     content: "P";
 }
 
-.card-col-checkbox {
+/* ---------------------------------------------
+   CARD PREVIEW (INLINE & FLOATING)
+--------------------------------------------- */
+#card-preview img {
+    max-width: 200px;
+    height: auto;
+    display: block;
+    border-radius: 6px;
+}
+
+#card-preview.card-preview-floating {
+    position: fixed;
+    pointer-events: none;
+    display: none;
+    opacity: 0;
+    transition: opacity 0.15s ease-in-out;
+    z-index: 1100;
+}
+
+#card-preview.card-preview-floating.visible {
+    display: block;
+    opacity: 1;
+}
+
+/* ---------------------------------------------
+   SEARCH CHECKLIST & TABLES
+--------------------------------------------- */
+#checklist-grid {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.checklist-column {
+    display: flex;
+    flex-direction: column;
+}
+
+.single-column .checklist-column {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+}
+
+.set-title {
+    min-height: 3em;
     display: flex;
     align-items: center;
+    font-size: 1.4rem;
+    font-weight: 600;
 }
 
-.card-col-qty {
-    width: 20px;
-    flex-shrink: 0;
-    text-align: right;
+.checkbox-col {
+    width: 25px;
+    min-width: 25px;
+    max-width: 25px;
 }
 
-.card-col-name {
-    flex: 1;
-    min-width: 0;
+.rarity-col {
+    width: 80px;
+    min-width: 80px;
+    max-width: 80px;
 }
 
-.card-col-cost {
-    text-align: right;
+.color-col {
+    width: 130px;
+    min-width: 130px;
+    max-width: 130px;
 }
 
-.card-col-set {
-    min-width: 22px;
-    text-align: center;
+.price-col {
+    width: 130px;
+    min-width: 130px;
+    max-width: 130px;
+    white-space: nowrap;
 }
 
-.card-col-set > img {
-    max-height: 26px;
+.table td,
+.table th {
+    vertical-align: middle;
 }
 
-.card-link,
-.card-link:visited,
-.card-link:active {
-    text-decoration: none;
-    color: inherit;
+.color-col img {
+    vertical-align: middle;
 }
 
-.card-link:hover {
-    text-decoration: underline;
+table.collapsed tbody {
+    display: none;
 }
 
-.card-col-actions {
-    margin-left: auto;
+.toggle-set {
+    white-space: nowrap;
+}
+
+.toggle-icon {
+    transition: transform 0.2s ease;
+}
+
+/* ---------------------------------------------
+   MISSING CARDS CHECKLIST
+--------------------------------------------- */
+.set-header {
+    cursor: pointer;
     display: flex;
     align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
 }
 
-.type-columns {
-    column-count: 3;
+.set-header:hover {
+    background-color: #e9ecef;
 }
 
-.type-columns > div {
-    break-inside: avoid;
+.quantity-pill {
+    font-weight: 600;
+    margin: 0 0.25rem;
 }
 
-.card-row {
-    display: flex;
+/* ---------------------------------------------
+   LAND AUDIT
+--------------------------------------------- */
+.group-break {
+    background-color: #eef2ff !important;
+    border-top: 2px solid #c7d2fe !important;
+}
+
+/* ---------------------------------------------
+   CARD INPUT
+--------------------------------------------- */
+.card-input-area {
+    font-family: monospace;
+    resize: vertical;
+}
+
+/* ---------------------------------------------
+   COLLECTION PAGE
+--------------------------------------------- */
+.collection-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.collection-stat-label {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #6c757d;
+    margin-bottom: 0.35rem;
+}
+
+.collection-stat-value {
+    font-size: 1.3rem;
+    font-weight: 600;
+}
+
+.collection-color-table th {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #6c757d;
+}
+
+.collection-table {
     width: 100%;
-    height: 30px;
+    table-layout: fixed;
 }
 
-.card-actions-trigger {
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    font-size: 10px;
-    line-height: 1;
+.collection-table th,
+.collection-table td {
+    padding: 0.4rem 0.6rem;
+    vertical-align: middle;
 }
 
-/* Mobile fallback */
-@media (max-width: 768px) {
-    .deck-columns {
-        column-count: 1;
-    }
+.collection-table th:nth-child(-n+2),
+.collection-table td:nth-child(-n+2),
+.collection-table th:nth-child(n+5),
+.collection-table td:nth-child(n+5) {
+    text-align: right;
+    white-space: nowrap;
 }
 
-.deck-colors {
-    background-color: #fafafa;
-    font-size: 1.2rem;
+.collection-table th:nth-child(3),
+.collection-table td:nth-child(3),
+.collection-table th:nth-child(4),
+.collection-table td:nth-child(4) {
+    text-align: left;
+    overflow-wrap: break-word;
 }
 
+/* ---------------------------------------------
+   RARITY BADGES
+--------------------------------------------- */
+.badge.rarity-common {
+    background-color: #A8A8A8;
+    color: white;
+}
+
+.badge.rarity-uncommon {
+    background-color: #C0D1D9;
+    color: black;
+}
+
+.badge.rarity-rare {
+    background-color: #D4AF37;
+    color: black;
+}
+
+.badge.rarity-mythic {
+    background-color: #B22222;
+    color: white;
+}
+
+.badge[class*="rarity-"] {
+    font-size: 0.75rem;
+    padding: 0.35em 0.55em;
+    text-transform: capitalize;
+}
+
+/* ---------------------------------------------
+   MANA & SET SYMBOLS
+--------------------------------------------- */
 .mana-symbol {
     font-family: 'Mana', sans-serif;
 }
@@ -398,10 +423,4 @@ table.collapsed tbody {
 
 .set-icon-timeshifted {
     color: #652978;
-}
-
-@media (min-width: 1600px) {
-    .container {
-        max-width: 1552px;
-    }
 }

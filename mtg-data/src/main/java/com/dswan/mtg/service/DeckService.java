@@ -2,10 +2,15 @@ package com.dswan.mtg.service;
 
 import com.dswan.mtg.domain.cards.Deck;
 import com.dswan.mtg.domain.cards.DeckZone;
-import com.dswan.mtg.domain.entity.*;
-import com.dswan.mtg.domain.mapper.DeckMapper;
+import com.dswan.mtg.entity.*;
+import com.dswan.mtg.domain.entity.UserLandGroupReportDto;
+import com.dswan.mtg.domain.entity.UserProxyReportDto;
+import com.dswan.mtg.mapper.DeckMapper;
 import com.dswan.mtg.dto.DeckSummaryView;
+import com.dswan.mtg.dto.DeckZoneSummaryProjection;
 import com.dswan.mtg.repository.*;
+import com.dswan.mtg.repository.collection.UserCardCollectionRepository;
+import com.dswan.mtg.repository.collection.UserCardDeckAssignmentRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static com.dswan.mtg.repository.CardRepository.CARD_WITH_ID_NOT_FOUND;
@@ -35,8 +41,8 @@ public class DeckService {
         DeckEntity entity;
         if (deck.getId() == null) {
             entity = DeckMapper.toNewEntity(deck);
-            entity.setUser(currentUser());
-            deckRepository.save(entity);
+            entity.setUserEntity(currentUser());
+            entity = deckRepository.save(entity);
         } else {
             entity = deckRepository.findById(UUID.fromString(deck.getId()))
                     .orElseThrow(() -> new RuntimeException("Deck not found"));
@@ -46,27 +52,51 @@ public class DeckService {
         DeckMapper.syncCards(entity, deck);
         deckRepository.save(entity);
         // Sync checked cards with user collection
-        for (DeckCardEntity dc : entity.getCards()) {
-            if (Boolean.TRUE.equals(dc.getChecked()) && !Boolean.TRUE.equals(dc.getProxy())) {
-                // Ensure collection entry exists
-                var collection = getOrCreateCollection(entity.getUser(), dc.getCard());
-                // Increase owned quantity if needed
-                if (collection.getQuantity() < dc.getQuantity()) {
-                    collection.setQuantity(dc.getQuantity());
-                    userCardCollectionRepository.save(collection);
-                }
-                // Sync assignment quantity
-                adjustAssignment(collection.getId(), entity.getId(), dc.getQuantity());
-            } else if (dc.getProxy()) {
-                // If the card is now proxied, remove any existing assignment
-                var collectionOpt = userCardCollectionRepository.findByUserAndCard(entity.getUser(), dc.getCard());
-                collectionOpt.ifPresent(collection -> adjustAssignment(collection.getId(), entity.getId(), -dc.getQuantity()));
-            }
-        }
+        syncDeckAssignments(entity);
         return DeckMapper.toDomain(entity);
     }
 
-    private User currentUser() {
+    private void syncDeckAssignments(DeckEntity deck) {
+        Map<UUID, Integer> requiredQuantities = new HashMap<>();
+        Map<UUID, UserCardCollectionEntity> collections = new HashMap<>();
+        for (DeckCardEntity dc : deck.getCards()) {
+            if (!Boolean.TRUE.equals(dc.getChecked()) || Boolean.TRUE.equals(dc.getProxy())) {
+                continue;
+            }
+            UserCardCollectionEntity collection = getOrCreateCollection(deck.getUserEntity(), dc.getCard());
+            requiredQuantities.merge(collection.getId(), dc.getQuantity(), Integer::sum);
+            collections.put(collection.getId(), collection);
+        }
+
+        Map<UUID, UserCardDeckAssignmentEntity> existing = userCardDeckAssignmentRepository.findByDeckId(deck.getId())
+                .stream()
+                .collect(Collectors.toMap(
+                        UserCardDeckAssignmentEntity::getUserCollectionId,
+                        Function.identity()
+                ));
+
+        for (var entry : requiredQuantities.entrySet()) {
+            UUID collectionId = entry.getKey();
+            int requiredQuantity = entry.getValue();
+            UserCardCollectionEntity collection = collections.get(collectionId);
+            if (collection.getQuantity() < requiredQuantity) {
+                collection.setQuantity(requiredQuantity);
+                userCardCollectionRepository.save(collection);
+            }
+            UserCardDeckAssignmentEntity assignment = existing.remove(collectionId);
+            if (assignment == null) {
+                assignment = new UserCardDeckAssignmentEntity();
+                assignment.setUserCollectionId(collectionId);
+                assignment.setDeckId(deck.getId());
+            }
+            assignment.setAssignedQuantity(requiredQuantity);
+            userCardDeckAssignmentRepository.save(assignment);
+        }
+        // Remove assignments no longer represented by checked, non-proxy cards.
+        userCardDeckAssignmentRepository.deleteAll(existing.values());
+    }
+
+    private UserEntity currentUser() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
@@ -84,37 +114,38 @@ public class DeckService {
 
     @Transactional
     public List<DeckSummaryView> getDecksSummaryForUser(Long userId) {
-        List<Object[]> rows = deckRepository.findDeckSummariesRaw(userId);
-        Map<UUID, List<Object[]>> grouped = rows.stream().collect(Collectors.groupingBy(r -> (UUID) r[0]));
+        List<DeckZoneSummaryProjection> rows = deckRepository.findDeckSummaries(userId);
+        Map<UUID, List<DeckZoneSummaryProjection>> grouped = rows.stream()
+                .collect(Collectors.groupingBy(
+                        DeckZoneSummaryProjection::getDeckId,
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ));
+
         List<DeckSummaryView> result = new ArrayList<>();
         for (var entry : grouped.entrySet()) {
             UUID id = entry.getKey();
-            List<Object[]> deckRows = entry.getValue();
-
-            String name = (String) deckRows.getFirst()[1];
-            String type = (String) deckRows.getFirst()[2];
-            String colors = (String) deckRows.getFirst()[7];
-
+            List<DeckZoneSummaryProjection> deckRows = entry.getValue();
+            DeckZoneSummaryProjection first = deckRows.getFirst();
             Map<DeckZone, Long> zoneCounts = new EnumMap<>(DeckZone.class);
             long checked = 0;
             long proxies = 0;
-
-            for (Object[] row : deckRows) {
-                DeckZone zone = DeckZone.fromString((String) row[3]);
-                Long count = ((Number) row[4]).longValue();
-                zoneCounts.put(zone, count);
-
-                checked += ((Number) row[5]).longValue();
-                proxies += ((Number) row[6]).longValue();
+            for (DeckZoneSummaryProjection row : deckRows) {
+                if (row.getLocation() != null) {
+                    DeckZone zone = DeckZone.fromString(row.getLocation());
+                    zoneCounts.merge(zone, row.getQuantity(), Long::sum);
+                }
+                checked += row.getCheckedQuantity();
+                proxies += row.getProxyQuantity();
             }
             DeckSummaryView view = new DeckSummaryView(
                     id,
-                    name,
-                    type,
+                    first.getDeckName(),
+                    first.getDeckType(),
                     zoneCounts,
                     checked,
                     proxies,
-                    colors,
+                    first.getColors(),
                     null
             );
             result.add(view);
@@ -124,7 +155,7 @@ public class DeckService {
 
     @Transactional
     public List<Deck> getDecksForUser(Long userId) {
-        List<DeckEntity> entities = deckRepository.findByUserId(userId);
+        List<DeckEntity> entities = deckRepository.findByUserEntityId(userId);
         List<Deck> decks = new ArrayList<>();
         for (DeckEntity entity : entities) {
             decks.add(DeckMapper.toDomain(entity));
@@ -143,7 +174,7 @@ public class DeckService {
         if (deck != null) {
             for (DeckCardEntity dc : deck.getCards()) {
                 if (Boolean.TRUE.equals(dc.getChecked()) && !Boolean.TRUE.equals(dc.getProxy())) {
-                    var collection = getOrCreateCollection(deck.getUser(), dc.getCard());
+                    var collection = getOrCreateCollection(deck.getUserEntity(), dc.getCard());
                     adjustAssignment(collection.getId(), deckUUID, -dc.getQuantity());
                 }
             }
@@ -170,7 +201,7 @@ public class DeckService {
             deck.getCards().remove(deckCardEntity);
             deckRepository.save(deck);
             if (Boolean.TRUE.equals(deckCardEntity.getChecked()) && !Boolean.TRUE.equals(deckCardEntity.getProxy())) {
-                var collection = getOrCreateCollection(deck.getUser(), deckCardEntity.getCard());
+                var collection = getOrCreateCollection(deck.getUserEntity(), deckCardEntity.getCard());
                 adjustAssignment(collection.getId(), deck.getId(), delta);
             }
         } catch (Exception ex) {
@@ -201,7 +232,7 @@ public class DeckService {
                 deckCardEntity.setChecked(false);
                 deckCardRepository.save(deckCardEntity);
                 if (Boolean.TRUE.equals(deckCardEntity.getChecked()) && !Boolean.TRUE.equals(deckCardEntity.getProxy())) {
-                    var collection = getOrCreateCollection(deck.getUser(), deckCardEntity.getCard());
+                    var collection = getOrCreateCollection(deck.getUserEntity(), deckCardEntity.getCard());
                     adjustAssignment(collection.getId(), deck.getId(), 1);
                 }
             }
@@ -231,7 +262,7 @@ public class DeckService {
             deckCardEntity.setQuantity(newQuantity);
             deckCardRepository.save(deckCardEntity);
             if (Boolean.TRUE.equals(deckCardEntity.getChecked()) && !Boolean.TRUE.equals(deckCardEntity.getProxy())) {
-                var collection = getOrCreateCollection(deckEntity.getUser(), deckCardEntity.getCard());
+                var collection = getOrCreateCollection(deckEntity.getUserEntity(), deckCardEntity.getCard());
                 adjustAssignment(collection.getId(), deckEntity.getId(), newQuantity - oldQuantity);
             }
         } catch (Exception ex) {
@@ -256,7 +287,7 @@ public class DeckService {
                     .orElseThrow(() -> new RuntimeException(String.format("Card with id %s not found in deck with id %s", cardId, deckId)));
             deckCardEntity.setChecked(checked);
             deckCardRepository.save(deckCardEntity);
-            var collection = getOrCreateCollection(deckEntity.getUser(), deckCardEntity.getCard());
+            var collection = getOrCreateCollection(deckEntity.getUserEntity(), deckCardEntity.getCard());
             if (checked && !deckCardEntity.getProxy()) {
                 if (collection.getQuantity() < deckCardEntity.getQuantity()) {
                     collection.setQuantity(deckCardEntity.getQuantity());
@@ -394,11 +425,11 @@ public class DeckService {
         return cardReportRepository.getUserProxiesReport(userId);
     }
 
-    private UserCardCollectionEntity getOrCreateCollection(User user, CardEntity card) {
-        return userCardCollectionRepository.findByUserAndCard(user, card)
+    private UserCardCollectionEntity getOrCreateCollection(UserEntity userEntity, CardEntity card) {
+        return userCardCollectionRepository.findByUserEntityAndCard(userEntity, card)
                 .orElseGet(() -> {
                     var e = new UserCardCollectionEntity();
-                    e.setUser(user);
+                    e.setUserEntity(userEntity);
                     e.setCard(card);
                     e.setQuantity(0);
                     return userCardCollectionRepository.save(e);

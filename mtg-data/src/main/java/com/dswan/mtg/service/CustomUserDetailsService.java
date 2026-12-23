@@ -1,25 +1,19 @@
 package com.dswan.mtg.service;
 
-import com.dswan.mtg.domain.entity.Role;
-import com.dswan.mtg.domain.entity.User;
-import com.dswan.mtg.domain.entity.UserDetailsDto;
-import com.dswan.mtg.domain.entity.UserRole;
+import com.dswan.mtg.dto.UserDetailsDto;
+import com.dswan.mtg.entity.Role;
+import com.dswan.mtg.entity.UserEntity;
+import com.dswan.mtg.entity.UserRole;
 import com.dswan.mtg.repository.RoleRepository;
 import com.dswan.mtg.repository.UserRepository;
 import lombok.AllArgsConstructor;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 @AllArgsConstructor
@@ -36,31 +30,31 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         Optional<Role> role = roleRepository.findByName("ROLE_REGISTERED");
 
-        User user = new User();
-        user.setEmail(email);
-        user.setUsername(username);
-        user.setPassword(passwordEncoder.encode(rawPassword));
+        UserEntity userEntity = new UserEntity();
+        userEntity.setEmail(email);
+        userEntity.setUsername(username);
+        userEntity.setPassword(passwordEncoder.encode(rawPassword));
         Role registeredRole = role.orElseThrow(() -> new IllegalStateException("Default role not found"));
-        user.getRoles().add(registeredRole);
+        userEntity.getRoles().add(registeredRole);
 
-        userRepository.save(user);
+        userRepository.save(userEntity);
     }
 
     public void updateRole(String username, UserRole roleEnum) {
-        User user = userRepository.findByUsername(username)
+        UserEntity userEntity = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         Role role = roleRepository.findByName(roleEnum.toString())
                 .orElseGet(() -> roleRepository.save(new Role(roleEnum.toString())));
-        user.getRoles().add(role);
-        userRepository.save(user);
+        userEntity.getRoles().add(role);
+        userRepository.save(userEntity);
     }
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByUsername(username)
+        UserEntity userEntity = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
-        return new UserDetailsDto(user);
+        return new UserDetailsDto(userEntity);
     }
 }

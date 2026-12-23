@@ -1,24 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
 <head>
     <title>Deck Checklist</title>
-    <link
-            rel="stylesheet"
-            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
-            integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN"
-            crossorigin="anonymous"
-    />
-    <link
-            rel="stylesheet"
-            href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
-            integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd"
-            crossorigin="anonymous"
-    />
-    <link rel="stylesheet" href="/css/print.css" media="print"/>
-    <link rel="stylesheet" href="/css/style.css"/>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"
-            crossorigin="anonymous"></script>
+    <th:block th:replace="~{fragments/head :: assets}"></th:block>
     <script src="/js/toast-manager.js" defer></script>
     <script src="/js/mana-symbols.js" defer></script>
     <script src="/js/card-row-actions.js" defer></script>
@@ -27,13 +11,8 @@
     <script src="/js/triStateCheckbox.js" defer></script>
     <script src="/js/card-preview.js" defer></script>
     <script src="/js/deck-page.js" defer></script>
-    <style>
-        body {
-            padding-bottom: 60px;
-        }
-    </style>
 </head>
-<body>
+<body class="has-footer">
 <!-- Include header -->
 <div th:replace="~{fragments/header :: body}"></div>
 <div class="container py-4">
@@ -132,8 +111,8 @@
                             <h3 class="zone-header" th:text="${zone.zone.displayName}"></h3>
                             <div class="type-columns">
                                 <div class="card-group" th:each="typeGroup, groupStat : ${zone.groups}">
-                                    <h5 th:class="${groupStat.first} ? 'mb-2' : 'my-2'"
-                                        style="border-bottom: .5px solid rgb(51 51 51 / 40%)">
+                                    <h5 class="type-group-heading"
+                                        th:classappend="${groupStat.first} ? 'mb-2' : 'my-2'">
                                         <span th:text="${typeGroup.groupName}"></span>
                                         (<span class="type-total"
                                                th:id="'typeTotal_' + ${typeGroup.groupName}"
@@ -170,7 +149,7 @@
         <button type="submit" form="saveDeckForm" class="btn btn-success">
             Save Deck
         </button>
-        <h6 class="text-muted">
+        <h6 class="text-muted mb-0">
             <span id="totalQuantity" th:text="'Total cards: ' + ${deckView.totalQuantity}"></span>
             <span id="proxyCount" th:text="'(' + ${deckView.totalProxies} + ' proxies)'"></span>
         </h6>
@@ -185,15 +164,6 @@
         </form>
     </div>
 </footer>
-<div class="toast-container position-fixed bottom-0 end-0 p-3">
-    <div id="copyToast" class="toast text-bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-            <div class="toast-body">
-                Unchecked cards copied to clipboard.
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-        </div>
-    </div>
-</div>
+<th:block th:replace="~{fragments/toast :: toastContainer}"></th:block>
 </body>
 </html>

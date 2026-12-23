@@ -1,11 +1,10 @@
 package com.dswan.mtg.controller;
 
 import com.dswan.mtg.config.MTGProperties;
-import com.dswan.mtg.domain.entity.UserRole;
+import com.dswan.mtg.entity.UserRole;
 import com.dswan.mtg.repository.UserRepository;
 import com.dswan.mtg.service.CustomUserDetailsService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;

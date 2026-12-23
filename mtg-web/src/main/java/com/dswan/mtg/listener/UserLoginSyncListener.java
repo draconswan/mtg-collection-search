@@ -1,12 +1,12 @@
 package com.dswan.mtg.listener;
 
-import com.dswan.mtg.domain.entity.DeckCardEntity;
-import com.dswan.mtg.domain.entity.DeckEntity;
-import com.dswan.mtg.domain.entity.UserCardCollectionEntity;
-import com.dswan.mtg.domain.entity.UserCardDeckAssignmentEntity;
+import com.dswan.mtg.entity.DeckCardEntity;
+import com.dswan.mtg.entity.DeckEntity;
+import com.dswan.mtg.entity.UserCardCollectionEntity;
+import com.dswan.mtg.entity.UserCardDeckAssignmentEntity;
 import com.dswan.mtg.repository.DeckRepository;
-import com.dswan.mtg.repository.UserCardCollectionRepository;
-import com.dswan.mtg.repository.UserCardDeckAssignmentRepository;
+import com.dswan.mtg.repository.collection.UserCardCollectionRepository;
+import com.dswan.mtg.repository.collection.UserCardDeckAssignmentRepository;
 import com.dswan.mtg.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -39,7 +39,7 @@ public class UserLoginSyncListener {
     }
 
     private void syncUserDecks(Long userId) {
-        var decks = deckRepository.findByUserId(userId);
+        var decks = deckRepository.findByUserEntityId(userId);
         for (DeckEntity deck : decks) {
             syncDeck(deck);
         }
@@ -49,10 +49,10 @@ public class UserLoginSyncListener {
         for (DeckCardEntity dc : deck.getCards()) {
             if (Boolean.TRUE.equals(dc.getChecked()) && !Boolean.TRUE.equals(dc.getProxy())) {
                 var collection = userCardCollectionRepository
-                        .findByUserAndCard(deck.getUser(), dc.getCard())
+                        .findByUserEntityAndCard(deck.getUserEntity(), dc.getCard())
                         .orElseGet(() -> {
                             var e = new UserCardCollectionEntity();
-                            e.setUser(deck.getUser());
+                            e.setUserEntity(deck.getUserEntity());
                             e.setCard(dc.getCard());
                             e.setQuantity(dc.getQuantity());
                             return userCardCollectionRepository.save(e);

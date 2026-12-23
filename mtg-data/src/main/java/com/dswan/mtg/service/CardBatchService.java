@@ -1,6 +1,6 @@
 package com.dswan.mtg.service;
 
-import com.dswan.mtg.domain.entity.CardEntity;
+import com.dswan.mtg.entity.CardEntity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;

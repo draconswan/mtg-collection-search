@@ -1,7 +1,7 @@
 package com.dswan.mtg.controller;
 
 import com.dswan.mtg.domain.cards.*;
-import com.dswan.mtg.domain.entity.UserDetailsDto;
+import com.dswan.mtg.dto.UserDetailsDto;
 import com.dswan.mtg.service.CardProcessingService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

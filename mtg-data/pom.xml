@@ -12,11 +12,11 @@
     <dependencies>
         <dependency>
             <groupId>com.dswan.mtg</groupId>
-            <artifactId>mtg-core</artifactId>
+            <artifactId>mtg-config</artifactId>
         </dependency>
         <dependency>
             <groupId>com.dswan.mtg</groupId>
-            <artifactId>mtg-config</artifactId>
+            <artifactId>mtg-domain</artifactId>
         </dependency>
         <!-- JPA, Hibernate, Liquibase, etc. come from parent -->
     </dependencies>

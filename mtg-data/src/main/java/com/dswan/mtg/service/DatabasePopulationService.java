@@ -2,10 +2,10 @@ package com.dswan.mtg.service;
 
 import com.dswan.mtg.client.ScryfallBulkDataWebClientService;
 import com.dswan.mtg.config.MTGProperties;
-import com.dswan.mtg.domain.entity.DataVersionEntity;
+import com.dswan.mtg.entity.DataVersionEntity;
 import com.dswan.mtg.domain.cards.Card;
-import com.dswan.mtg.domain.entity.CardEntity;
-import com.dswan.mtg.domain.mapper.CardMapper;
+import com.dswan.mtg.entity.CardEntity;
+import com.dswan.mtg.mapper.CardMapper;
 import com.dswan.mtg.dto.BulkDataItem;
 import com.dswan.mtg.dto.BulkDataResponse;
 import com.dswan.mtg.dto.StatusMessage;
@@ -16,9 +16,6 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JsonToken;
-import tools.jackson.databind.MappingIterator;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
 

@@ -12,7 +12,7 @@
     <dependencies>
         <dependency>
             <groupId>com.dswan.mtg</groupId>
-            <artifactId>mtg-core</artifactId>
+            <artifactId>mtg-domain</artifactId>
         </dependency>
         <dependency>
             <groupId>com.dswan.mtg</groupId>

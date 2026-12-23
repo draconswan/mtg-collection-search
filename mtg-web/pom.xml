@@ -8,11 +8,10 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
     <artifactId>mtg-web</artifactId>
-<!--    <packaging>jar</packaging>-->
     <dependencies>
         <dependency>
             <groupId>com.dswan.mtg</groupId>
-            <artifactId>mtg-core</artifactId>
+            <artifactId>mtg-domain</artifactId>
         </dependency>
         <dependency>
             <groupId>com.dswan.mtg</groupId>

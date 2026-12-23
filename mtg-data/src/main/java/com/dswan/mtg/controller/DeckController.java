@@ -1,9 +1,6 @@
 package com.dswan.mtg.controller;
 
 import com.dswan.mtg.domain.cards.Deck;
-import com.dswan.mtg.domain.entity.CardEntity;
-import com.dswan.mtg.domain.entity.DeckCardEntity;
-import com.dswan.mtg.repository.CardRepository;
 import com.dswan.mtg.service.DeckService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +16,6 @@ import java.util.UUID;
 public class DeckController {
 
     private final DeckService deckService;
-    private final CardRepository cardRepository;
 
     @GetMapping
     public ResponseEntity<List<Deck>> getDecksForUser(@RequestParam Long userId) {

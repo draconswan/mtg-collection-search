@@ -1,6 +1,6 @@
 package com.dswan.mtg.repository;
 
-import com.dswan.mtg.domain.entity.DeckEntity;
+import com.dswan.mtg.entity.DeckEntity;
 import com.dswan.mtg.domain.entity.UserLandGroupReportDto;
 import com.dswan.mtg.domain.entity.UserProxyReportDto;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,24 +14,47 @@ import java.util.List;
 public interface CardReportRepository extends JpaRepository<DeckEntity, Long> {
 
     @Query(value = """
+        WITH user_cards AS (
             SELECT
-                lg.name AS cardName,
-                lg.group_name AS landGroup,
-                CAST(SUM(udc.quantity) AS BIGINT) AS totalCount,
-                CAST(SUM(CASE WHEN udc.checked = TRUE THEN udc.quantity ELSE 0 END) AS BIGINT) AS checkedCount,
-                CAST(SUM(CASE WHEN udc.checked IS NOT TRUE THEN udc.quantity ELSE 0 END) AS BIGINT) AS uncheckedCount
+                udc.card_id,
+                SUM(udc.quantity) AS total_count,
+                SUM(CASE
+                    WHEN udc.checked = TRUE
+                    THEN udc.quantity
+                    ELSE 0
+                END) AS checked_count,
+                SUM(CASE
+                    WHEN udc.checked IS NOT TRUE
+                    THEN udc.quantity
+                    ELSE 0
+                END) AS unchecked_count
             FROM user_decks ud
             JOIN user_deck_cards udc
                 ON ud.id = udc.deck_id
-            JOIN land_cycles_view lg
-                ON lg.id = udc.card_id
             WHERE ud.user_id = :userId
-            GROUP BY lg.name, lg.group_name
-            ORDER BY lg.group_name, lg.name;
-            """,
+            GROUP BY udc.card_id
+        )
+        SELECT
+            lg.name AS cardName,
+            lg.group_name AS landGroup,
+            COALESCE(SUM(uc.total_count), 0)::bigint AS totalCount,
+            COALESCE(SUM(uc.checked_count), 0)::bigint AS checkedCount,
+            COALESCE(SUM(uc.unchecked_count), 0)::bigint AS uncheckedCount
+        FROM land_cycles_view lg
+        LEFT JOIN user_cards uc
+            ON uc.card_id = lg.id
+        GROUP BY
+            lg.name,
+            lg.group_name
+        ORDER BY
+            lg.group_name,
+            lg.name
+        """,
             nativeQuery = true
     )
-    List<UserLandGroupReportDto> getUserLandGroupReport(@Param("userId") Long userId);
+    List<UserLandGroupReportDto> getUserLandGroupReport(
+            @Param("userId") Long userId
+    );
 
     @Query(value = """
             WITH oracle_ids AS (

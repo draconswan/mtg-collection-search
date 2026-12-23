@@ -1,6 +1,6 @@
 package com.dswan.mtg.repository;
 
-import com.dswan.mtg.domain.entity.DataVersionEntity;
+import com.dswan.mtg.entity.DataVersionEntity;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 

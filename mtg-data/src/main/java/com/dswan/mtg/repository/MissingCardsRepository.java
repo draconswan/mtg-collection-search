@@ -1,7 +1,7 @@
 package com.dswan.mtg.repository;
 
 import com.dswan.mtg.dto.UncheckedCardDTO;
-import com.dswan.mtg.domain.entity.DeckCardEntity;
+import com.dswan.mtg.entity.DeckCardEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

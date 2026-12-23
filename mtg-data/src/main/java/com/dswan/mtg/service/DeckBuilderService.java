@@ -2,9 +2,9 @@ package com.dswan.mtg.service;
 
 import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.Deck;
-import com.dswan.mtg.domain.entity.DeckEntity;
-import com.dswan.mtg.domain.mapper.CardMapper;
-import com.dswan.mtg.domain.mapper.DeckMapper;
+import com.dswan.mtg.entity.DeckEntity;
+import com.dswan.mtg.mapper.CardMapper;
+import com.dswan.mtg.mapper.DeckMapper;
 import com.dswan.mtg.domain.model.CardStateForm;
 import com.dswan.mtg.domain.model.DeckStateForm;
 import com.dswan.mtg.repository.CardRepository;

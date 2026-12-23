@@ -1,11 +1,12 @@
 package com.dswan.mtg.controller;
 
-import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.DeckFormats;
 import com.dswan.mtg.domain.entity.*;
-import com.dswan.mtg.domain.mapper.CardMapper;
 import com.dswan.mtg.dto.DeckSummaryView;
 import com.dswan.mtg.dto.UncheckedCardView;
+import com.dswan.mtg.dto.UserCollectionSummaryProjection;
+import com.dswan.mtg.dto.UserDetailsDto;
+import com.dswan.mtg.entity.UserEntity;
 import com.dswan.mtg.service.DeckService;
 import com.dswan.mtg.service.UncheckedCardService;
 import com.dswan.mtg.service.UserCollectionService;
@@ -42,8 +43,8 @@ public class UserController {
 
     @GetMapping("/decks")
     public String decks(@AuthenticationPrincipal UserDetailsDto details, Model model) {
-        User user = details.getUser();
-        List<DeckSummaryView> decks = deckService.getDecksSummaryForUser(user.getId());
+        UserEntity userEntity = details.getUser();
+        List<DeckSummaryView> decks = deckService.getDecksSummaryForUser(userEntity.getId());
         decks = decks.stream().map(d -> new DeckSummaryView(
                         d.id(),
                         d.name(),
@@ -66,18 +67,19 @@ public class UserController {
 
     @GetMapping("/collection")
     public String collection(@AuthenticationPrincipal UserDetailsDto details, Model model) {
-        User user = details.getUser();
-        var collectionOverview = userCollectionService.getUserCollectionOverview(user.getId());
+        UserEntity userEntity = details.getUser();
+        var collectionOverview = userCollectionService.getUserCollectionOverview(userEntity.getId());
         model.addAttribute("overview", collectionOverview);
-        model.addAttribute("pageTitle", user.getUsername() + "'s Collection");
+        model.addAttribute("userId", userEntity.getId());
+        model.addAttribute("pageTitle", userEntity.getUsername() + "'s Collection");
         model.addAttribute("deckFormats", DeckFormats.FORMATS);
         return "user/collection";
     }
 
     @GetMapping("/decks/land-audit")
     public String landAudit(@AuthenticationPrincipal UserDetailsDto details, Model model) {
-        User user = details.getUser();
-        List<UserLandGroupReportDto> audit = deckService.getLandAuditForUser(user.getId());
+        UserEntity userEntity = details.getUser();
+        List<UserLandGroupReportDto> audit = deckService.getLandAuditForUser(userEntity.getId());
         model.addAttribute("landAudit", audit);
         model.addAttribute("pageTitle", "User Land Audit Report");
         return "decks/land-audit";
@@ -85,8 +87,8 @@ public class UserController {
 
     @GetMapping("/decks/proxy-audit")
     public String proxyAudit(@AuthenticationPrincipal UserDetailsDto details, Model model) {
-        User user = details.getUser();
-        List<UserProxyReportDto> audit = deckService.getProxyAuditForUser(user.getId());
+        UserEntity userEntity = details.getUser();
+        List<UserProxyReportDto> audit = deckService.getProxyAuditForUser(userEntity.getId());
         Long proxyCount = audit.stream().mapToLong(UserProxyReportDto::totalCount).sum();
         model.addAttribute("proxyAudit", audit);
         model.addAttribute("pageTitle", "User Proxy Audit Report");
