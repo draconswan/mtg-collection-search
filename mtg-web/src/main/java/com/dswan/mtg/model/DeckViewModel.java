@@ -3,12 +3,14 @@ package com.dswan.mtg.model;
 import com.dswan.mtg.domain.cards.*;
 import com.dswan.mtg.domain.model.CardStateForm;
 import com.dswan.mtg.domain.model.DeckStateForm;
+import com.dswan.mtg.util.CardColorComparator;
 import com.dswan.mtg.util.DeckProcessingUtil;
 import lombok.Data;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Data
 public class DeckViewModel {
@@ -25,6 +27,18 @@ public class DeckViewModel {
 
     private Map<String, List<String>> deckFormats;
     private List<String> cardsNotFound;
+    private List<String> deckColors = List.of();
+
+    public String getDeckColorsCode() {
+        if (deckColors == null || deckColors.isEmpty()) {
+            return "";
+        }
+        return String.join("", deckColors);
+    }
+
+    public String getColorRestrictedFormatsCode() {
+        return String.join(",", DeckFormat.getColorRestrictedFormatKeys());
+    }
 
     public static DeckViewModel buildDeckViewModel(Deck deck) {
         DeckFormat format = DeckFormat.fromString(deck.getDeckType());
@@ -80,7 +94,33 @@ public class DeckViewModel {
         vm.setDeckStateForm(form);
         vm.setDeckFormats(DeckFormats.FORMATS);
         vm.setCardsNotFound(List.of());
+        vm.setDeckColors(resolveColorRestrictions(deck, format));
         return vm;
+    }
+
+    private static List<String> resolveColorRestrictions(Deck deck, DeckFormat format) {
+        if (format.minCommandZoneSize > 0 && deck.getCards() != null) {
+            List<Card> commanders = deck.getCards().stream()
+                    .filter(c -> DeckZone.fromString(c.getLocation()) == DeckZone.COMMAND_ZONE)
+                    .toList();
+            if (!commanders.isEmpty()) {
+                List<String> raw = commanders.stream()
+                        .flatMap(c -> {
+                            List<String> ci = c.getColorIdentity();
+                            return (ci == null || ci.isEmpty()) ? Stream.of("C") : ci.stream();
+                        })
+                        .distinct()
+                        .toList();
+                List<String> filtered = raw.size() > 1
+                        ? raw.stream().filter(c -> !"C".equals(c)).toList()
+                        : raw;
+                return filtered.stream()
+                        .sorted(new CardColorComparator())
+                        .toList();
+            }
+        }
+        List<String> colors = deck.getDeckColors();
+        return colors == null ? List.of() : colors;
     }
 
     public static DeckViewModel fromRawDecklist(List<CardEntry> cardEntries, List<String> cardsNotFound) {

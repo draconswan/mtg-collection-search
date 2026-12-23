@@ -19,8 +19,11 @@ public class CardController {
     private final CardService cardService;
 
     @GetMapping("/search")
-    public ResponseEntity<List<Card>> searchCards(@RequestParam String cardName) {
-        List<Card> cards = cardService.findCards(cardName);
+    public ResponseEntity<List<Card>> searchCards(
+            @RequestParam String cardName,
+            @RequestParam(required = false) String format,
+            @RequestParam(required = false) String colors) {
+        List<Card> cards = cardService.findCards(cardName, format, colors);
         return ResponseEntity.ok(cards);
     }
 }

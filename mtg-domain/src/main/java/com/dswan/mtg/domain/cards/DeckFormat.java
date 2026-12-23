@@ -1,5 +1,6 @@
 package com.dswan.mtg.domain.cards;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,6 +144,25 @@ public enum DeckFormat {
         this.companionConsumesMainboardSlot = companionConsumesMainboardSlot;
         this.hasSignatureSpell = hasSignatureSpell;
         this.zones = zones;
+    }
+
+    public boolean hasColorIdentityRestriction() {
+        return minCommandZoneSize > 0;
+    }
+
+    public static boolean enforcesColorIdentity(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        DeckFormat format = LOOKUP.get(normalize(raw));
+        return format != null && format.hasColorIdentityRestriction();
+    }
+
+    public static List<String> getColorRestrictedFormatKeys() {
+        return Arrays.stream(values())
+                .filter(DeckFormat::hasColorIdentityRestriction)
+                .map(f -> normalize(f.name()))
+                .toList();
     }
 
     public int getMainboardSize(int commandZoneCount, boolean hasCompanion) {

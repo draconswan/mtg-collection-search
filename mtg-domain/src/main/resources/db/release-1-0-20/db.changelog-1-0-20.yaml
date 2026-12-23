@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 000-add-card-legalities-column.sql
+      author: dswan
+      dbms: postgresql
+      comment: Add legalities JSON column to card table for format filtering
+      changes:
+        - sqlFile:
+            path: db/release-1-0-20/changeset/000-add-card-legalities-column.sql
+            relativeToChangelogFile: false

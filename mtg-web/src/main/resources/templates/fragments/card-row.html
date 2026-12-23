@@ -10,8 +10,8 @@
          th:data-type="${typeGroup.groupName}"
          th:data-quantity="${cardEntry.quantity}"
          th:data-proxy="${cardEntry.card.proxy}"
-         th:data-cmc=${cardEntry.card.convertedManaCost}
-         th:data-color=${cardEntry.card.color}>
+         th:data-cmc="${cardEntry.card.convertedManaCost}"
+         th:data-color="${cardEntry.card.color}">
         <!-- Checkbox -->
         <div class="card-col-checkbox"
              th:if="${showCheckbox}">
@@ -66,13 +66,11 @@
              th:data-deck-id="${deckView.deckId}"
              th:data-current-zone="${cardEntry.card.location}"
              th:if="${showActions}">
-            <div class="card-col-actions">
-                <button type="button"
-                        class="btn btn-outline-secondary card-actions-trigger"
-                        data-card-id="${cardEntry.card.id}">
-                    <i class="bi bi-caret-down-fill"></i>
-                </button>
-            </div>
+            <button type="button"
+                    class="btn btn-outline-secondary card-actions-trigger"
+                    th:data-card-id="${cardEntry.card.id}">
+                <i class="bi bi-caret-down-fill"></i>
+            </button>
         </div>
         <!-- Hidden fields -->
         <input type="hidden"

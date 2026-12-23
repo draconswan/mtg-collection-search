@@ -31,6 +31,7 @@ public class CardMapper {
         c.setCollectorNumber(e.getCollectorNumber());
         c.setGamesList(e.getGamesList());
         c.setPricesList(e.getPricesList());
+        c.setLegalitiesList(e.getLegalities());
         c.hydrateFromEntity();
         return c;
     }
@@ -60,6 +61,7 @@ public class CardMapper {
         e.setCollectorNumber(c.getCollectorNumber());
         e.setGamesList(c.getGamesList());
         e.setPricesList(c.getPricesList());
+        e.setLegalities(c.getLegalitiesList());
         return e;
     }
 }

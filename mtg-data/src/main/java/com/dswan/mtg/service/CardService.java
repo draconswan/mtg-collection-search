@@ -1,6 +1,7 @@
 package com.dswan.mtg.service;
 
 import com.dswan.mtg.domain.cards.Card;
+import com.dswan.mtg.domain.cards.DeckFormat;
 import com.dswan.mtg.entity.CardEntity;
 import com.dswan.mtg.mapper.CardMapper;
 import com.dswan.mtg.repository.CardRepository;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -19,11 +21,18 @@ public class CardService {
     private final CardRepository cardRepository;
 
     public List<Card> findCards(String cardName) {
+        return findCards(cardName, null, null);
+    }
+
+    public List<Card> findCards(String cardName, String format, String allowedColors) {
+        String legalityKey = toScryfallLegalityKey(format);
+        boolean enforceColors = (format == null || format.isBlank())
+                || DeckFormat.enforcesColorIdentity(format);
+        String effectiveColors = enforceColors ? allowedColors : null;
         List<CardEntity> allPrintingsForCardName = cardRepository.findAllPrintingsByPartialName(cardName);
-        allPrintingsForCardName = allPrintingsForCardName.stream()
-                .filter(cardEntity -> !SET_TYPE_FILTER.contains(cardEntity.getSetType()))
-                .toList();
         return allPrintingsForCardName.stream()
+                .filter(cardEntity -> !SET_TYPE_FILTER.contains(cardEntity.getSetType()))
+                .filter(cardEntity -> matchesColorIdentity(cardEntity.getColor(), effectiveColors))
                 .collect(Collectors.toMap(
                         cardEntity -> cardEntity.getName().toLowerCase(),
                         cardEntity -> cardEntity,
@@ -33,6 +42,53 @@ public class CardService {
                 .values()
                 .stream()
                 .map(CardMapper::toDomain)
+                .filter(card -> matchesFormatLegality(card, legalityKey))
                 .toList();
+    }
+
+    static String toScryfallLegalityKey(String format) {
+        if (format == null || format.isBlank()) {
+            return null;
+        }
+        String normalized = format.toLowerCase().replaceAll("[\\s_-]+", "");
+        return switch (normalized) {
+            case "default" -> null;
+            case "pennydreadful", "penny" -> "penny";
+            default -> normalized;
+        };
+    }
+
+    static boolean matchesColorIdentity(String cardColor, String allowedColors) {
+        if (allowedColors == null) {
+            return true;
+        }
+        String normalizedCard = cardColor == null ? "" : cardColor.toUpperCase();
+        // Colorless cards fit within any color identity
+        if (normalizedCard.isEmpty()) {
+            return true;
+        }
+        String normalizedAllowed = allowedColors.toUpperCase();
+        if (normalizedAllowed.isEmpty() || "C".equals(normalizedAllowed)) {
+            return false;
+        }
+        for (int i = 0; i < normalizedCard.length(); i++) {
+            if (normalizedAllowed.indexOf(normalizedCard.charAt(i)) < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static boolean matchesFormatLegality(Card card, String legalityKey) {
+        if (legalityKey == null) {
+            return true;
+        }
+        Map<String, String> legalities = card.getLegalities();
+        // Fall back to allowing cards if legalities haven't been ingested yet
+        if (legalities == null || legalities.isEmpty()) {
+            return true;
+        }
+        String status = legalities.get(legalityKey);
+        return "legal".equalsIgnoreCase(status) || "restricted".equalsIgnoreCase(status);
     }
 }

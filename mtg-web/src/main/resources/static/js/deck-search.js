@@ -2,10 +2,62 @@ const DeckSearch = (() => {
     let searchTimeout = null;
     let selectedCardId = null;
 
+    function normalizeFormat(raw) {
+        return (raw || "").toLowerCase().replace(/[\s_-]+/g, "");
+    }
+
+    function formatEnforcesColorIdentity(rawFormat) {
+        const addCardSection = document.getElementById("addCardSection");
+        const list = addCardSection?.dataset.colorRestrictedFormats || "";
+        if (!list) {
+            return false;
+        }
+        const allowed = list.split(",").filter(Boolean);
+        return allowed.includes(normalizeFormat(rawFormat));
+    }
+
+    function updateColorFilterVisibility() {
+        const wrapper = document.getElementById("colorFilterWrapper");
+        const formatSelect = document.getElementById("deckFormat");
+        if (!wrapper || !formatSelect) {
+            return;
+        }
+        const show = formatEnforcesColorIdentity(formatSelect.value);
+        wrapper.classList.toggle("d-none", !show);
+    }
+
+    function buildSearchParams(query) {
+        const params = new URLSearchParams({cardName: query});
+        const formatCheckbox = document.getElementById("filterByFormat");
+        const formatSelect = document.getElementById("deckFormat");
+        if (formatCheckbox?.checked && formatSelect?.value) {
+            params.set("format", formatSelect.value);
+        }
+
+        const colorCheckbox = document.getElementById("filterByColor");
+        const addCardSection = document.getElementById("addCardSection");
+        const deckColors = addCardSection?.dataset.deckColors || "";
+        if (colorCheckbox?.checked && deckColors.length > 0 && formatEnforcesColorIdentity(formatSelect?.value)) {
+            params.set("colors", deckColors);
+        }
+
+        return params;
+    }
+
+    function updateFormatLabel() {
+        const label = document.getElementById("activeFormatLabel");
+        const formatSelect = document.getElementById("deckFormat");
+        if (!label || !formatSelect) {
+            return;
+        }
+        label.textContent = formatSelect.value ? `(${formatSelect.value})` : "";
+    }
+
     async function searchCards(query) {
         const results = document.getElementById("cardSearchResults");
+        const params = buildSearchParams(query);
 
-        const response = await fetch(`/api/v1/cards/search?cardName=${encodeURIComponent(query)}`);
+        const response = await fetch(`/api/v1/cards/search?${params.toString()}`);
         if (!response.ok) {
             return;
         }
@@ -14,7 +66,11 @@ const DeckSearch = (() => {
         results.innerHTML = "";
 
         if (cards.length === 0) {
-            results.style.display = "none";
+            const emptyItem = document.createElement("div");
+            emptyItem.className = "list-group-item text-muted small";
+            emptyItem.textContent = "No matching cards found.";
+            results.append(emptyItem);
+            results.style.display = "block";
             return;
         }
 
@@ -33,7 +89,19 @@ const DeckSearch = (() => {
             results.append(button);
         });
 
-        results.style.display = cards.length ? "block" : "none";
+        results.style.display = "block";
+    }
+
+    function rerunSearchIfActive() {
+        const searchInput = document.getElementById("cardSearch");
+        if (!searchInput) {
+            return;
+        }
+        const query = searchInput.value.trim();
+        if (query.length >= 2) {
+            selectedCardId = null;
+            searchCards(query);
+        }
     }
 
     async function addCard() {
@@ -69,6 +137,13 @@ const DeckSearch = (() => {
     function init() {
         const searchInput = document.getElementById("cardSearch");
         const resultsBox = document.getElementById("cardSearchResults");
+        const formatCheckbox = document.getElementById("filterByFormat");
+        const colorCheckbox = document.getElementById("filterByColor");
+        const formatSelect = document.getElementById("deckFormat");
+
+        updateFormatLabel();
+        updateColorFilterVisibility();
+
         searchInput?.addEventListener("input", () => {
             const query = searchInput.value.trim();
             selectedCardId = null;
@@ -78,6 +153,23 @@ const DeckSearch = (() => {
                 return;
             }
             searchTimeout = setTimeout(() => searchCards(query), 250);
+        });
+
+        formatCheckbox?.addEventListener("change", rerunSearchIfActive);
+        colorCheckbox?.addEventListener("change", rerunSearchIfActive);
+        formatSelect?.addEventListener("change", () => {
+            updateFormatLabel();
+            updateColorFilterVisibility();
+            rerunSearchIfActive();
+        });
+
+        document.addEventListener("click", (event) => {
+            if (!resultsBox || !searchInput) {
+                return;
+            }
+            if (!resultsBox.contains(event.target) && event.target !== searchInput) {
+                resultsBox.style.display = "none";
+            }
         });
 
         document.getElementById("addSelectedCardBtn")

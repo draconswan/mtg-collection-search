@@ -9,10 +9,12 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @NoArgsConstructor
@@ -40,12 +42,14 @@ public class Card {
     private String collectorNumber;
     private String rarity;
     private Prices prices;
+    private Map<String, String> legalities;
 
     //Database fields
     private String images;
     private String color;
     private String gamesList;
     private String pricesList;
+    private String legalitiesList;
 
     //Derived Fields
     @Transient
@@ -121,6 +125,9 @@ public class Card {
         try {
             this.pricesList = mapper.writeValueAsString(prices);
             this.images = mapper.writeValueAsString(imageUris);
+            if (this.legalities != null) {
+                this.legalitiesList = mapper.writeValueAsString(this.legalities);
+            }
         } catch (Exception e) {
             log.error("Error serializing JSON fields", e);
         }
@@ -142,6 +149,10 @@ public class Card {
             }
             if (StringUtils.isNotEmpty(this.images)) {
                 this.imageUris = mapper.readValue(images, Images.class);
+            }
+            if (StringUtils.isNotEmpty(this.legalitiesList)) {
+                this.legalities = mapper.readValue(this.legalitiesList, new TypeReference<>() {
+                });
             }
         } catch (Exception e) {
             log.error("Error parsing JSON fields", e);

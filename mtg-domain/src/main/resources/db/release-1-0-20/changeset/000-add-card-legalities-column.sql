@@ -1,0 +1,2 @@
+ALTER TABLE card
+    ADD COLUMN IF NOT EXISTS legalities TEXT;

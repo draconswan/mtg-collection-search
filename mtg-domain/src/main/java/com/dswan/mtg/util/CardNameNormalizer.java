@@ -1,7 +1,5 @@
 package com.dswan.mtg.util;
 
-import java.text.Normalizer;
-
 public class CardNameNormalizer {
     public static String normalizeCardName(String input) {
         if (input == null) {
