@@ -27,11 +27,15 @@ public class CardService {
     }
 
     public List<Card> findCards(String cardName, String format, String allowedColors) {
+        if (cardName == null || cardName.isBlank()) {
+            return List.of();
+        }
         String legalityKey = toScryfallLegalityKey(format);
         boolean enforceColors = (format == null || format.isBlank())
                 || DeckFormat.enforcesColorIdentity(format);
         String effectiveColors = enforceColors ? allowedColors : null;
-        List<CardEntity> allPrintingsForCardName = cardRepository.findAllPrintingsByPartialName(cardName);
+        String escapedName = escapeLikePattern(cardName.trim());
+        List<CardEntity> allPrintingsForCardName = cardRepository.findAllPrintingsByPartialName(escapedName);
         return allPrintingsForCardName.stream()
                 .filter(cardEntity -> !SET_TYPE_FILTER.contains(cardEntity.getSetType()))
                 .filter(cardEntity -> matchesColorIdentity(cardEntity.getColor(), effectiveColors))
@@ -63,6 +67,16 @@ public class CardService {
                         .thenComparing(CardEntity::getCollectorNumber, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .map(CardMapper::toDomain)
                 .toList();
+    }
+
+    static String escapeLikePattern(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     static String toScryfallLegalityKey(String format) {

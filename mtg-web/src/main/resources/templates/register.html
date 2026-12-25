@@ -11,6 +11,8 @@
             <div class="card shadow-sm">
                 <div class="card-body p-4">
                     <h1 class="h3 mb-4 text-center">Register</h1>
+                    <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+                    <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
                     <form th:action="@{/auth/register}" method="post">
                         <div class="mb-3">
                             <label for="email" class="form-label">Email</label>

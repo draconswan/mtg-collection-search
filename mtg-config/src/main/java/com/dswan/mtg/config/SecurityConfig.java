@@ -20,14 +20,15 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) {
-        http.csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/ws-refresh", "/ws-refresh/**"))
+        http.csrf(csrf -> csrf.ignoringRequestMatchers("/ws-refresh", "/ws-refresh/**"))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/ws-refresh", "/ws-refresh/**").permitAll()
+                        .requestMatchers("/ws-refresh", "/ws-refresh/**").hasRole("ADMIN")
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/user/login**", "/user/register**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/search/**").hasRole("USER")
                         .requestMatchers("/user/**").hasRole("USER")
+                        .requestMatchers("/api/**").hasRole("USER")
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/fonts/**").permitAll()
                         .anyRequest().authenticated()
                 )

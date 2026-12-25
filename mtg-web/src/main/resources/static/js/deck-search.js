@@ -115,9 +115,16 @@ const DeckSearch = (() => {
             return;
         }
 
-        const response = await fetch(`/api/v1/decks/${deckId}/add-card`, {
+        const headers = {"Content-Type": "application/x-www-form-urlencoded"};
+        const csrfToken = document.querySelector("meta[name='_csrf']")?.content;
+        const csrfHeader = document.querySelector("meta[name='_csrf_header']")?.content || "X-CSRF-TOKEN";
+        if (csrfToken) {
+            headers[csrfHeader] = csrfToken;
+        }
+
+        const response = await fetch(`/api/v1/decks/${encodeURIComponent(deckId)}/add-card`, {
                 method: "POST",
-                headers: {"Content-Type": "application/x-www-form-urlencoded"},
+                headers,
                 body: `cardId=${encodeURIComponent(selectedCardId)}&zone=mainboard`
             }
         );

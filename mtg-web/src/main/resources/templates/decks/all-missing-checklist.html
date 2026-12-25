@@ -12,19 +12,22 @@
                     const deckId = btn.dataset.deckId;
                     const cardId = btn.dataset.cardId;
                     const zone = btn.dataset.zone;
-                    const csrf = document.querySelector("input[name='_csrf']").value;
+                    const csrfToken = document.querySelector("meta[name='_csrf']")?.content
+                        || document.querySelector("input[name='_csrf']")?.value;
+                    const csrfHeader = document.querySelector("meta[name='_csrf_header']")?.content || "X-CSRF-TOKEN";
                     const query = new URLSearchParams({
                         cardId: cardId,
                         zone: zone,
                         quantity: 1
                     });
+                    const headers = {"Content-Type": "application/json"};
+                    if (csrfToken) {
+                        headers[csrfHeader] = csrfToken;
+                    }
                     try {
-                        await fetch(`/api/v1/decks/${deckId}/update-checked-existing?` + query.toString(), {
+                        await fetch(`/api/v1/decks/${encodeURIComponent(deckId)}/update-checked-existing?` + query.toString(), {
                             method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "X-CSRF-TOKEN": csrf
-                            }
+                            headers
                         });
                         const params = new URLSearchParams(window.location.search);
                         window.location.href = `/user/decks/all-missing?${params.toString()}`;

@@ -102,6 +102,17 @@ public class DeckService {
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
     }
 
+    public boolean deckExists(UUID deckId) {
+        return deckRepository.existsById(deckId);
+    }
+
+    public boolean isDeckOwnedByUser(UUID deckId, Long userId) {
+        if (deckId == null || userId == null) {
+            return false;
+        }
+        return deckRepository.existsByIdAndUserEntityId(deckId, userId);
+    }
+
     @Transactional
     public Deck getDeck(String deckId) {
         Optional<DeckEntity> entity = deckRepository.findById(UUID.fromString(deckId));

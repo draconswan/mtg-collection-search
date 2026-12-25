@@ -4,21 +4,26 @@ import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.Deck;
 import com.dswan.mtg.domain.cards.DeckZone;
 import com.dswan.mtg.domain.model.DeckStateForm;
+import com.dswan.mtg.dto.UserDetailsDto;
 import com.dswan.mtg.model.DeckViewModel;
 import com.dswan.mtg.service.CardProcessingService;
 import com.dswan.mtg.service.DeckBuilderService;
 import com.dswan.mtg.service.DeckService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Controller
 @AllArgsConstructor
@@ -35,7 +40,10 @@ public class DeckManagementController {
     }
 
     @GetMapping("/deck/{deckId}")
-    public String showSavedDeck(@PathVariable String deckId, Model model) {
+    public String showSavedDeck(@PathVariable String deckId,
+                                @AuthenticationPrincipal UserDetailsDto details,
+                                Model model) {
+        requireOwnership(deckId, details);
         Deck deck = deckService.getDeck(deckId);
         DeckViewModel vm = DeckViewModel.buildDeckViewModel(deck);
         model.addAttribute("deckView", vm);
@@ -43,7 +51,10 @@ public class DeckManagementController {
     }
 
     @GetMapping("/deck/{deckId}/bulk-edit")
-    public String showBulkEdit(@PathVariable String deckId, Model model) {
+    public String showBulkEdit(@PathVariable String deckId,
+                               @AuthenticationPrincipal UserDetailsDto details,
+                               Model model) {
+        requireOwnership(deckId, details);
         Deck deck = deckService.getDeck(deckId);
         String exported = cardProcessingService.exportDecklist(deck);
         model.addAttribute("deckId", deck.getId());
@@ -57,7 +68,9 @@ public class DeckManagementController {
     public String applyBulkEdit(@PathVariable String deckId,
                                 @RequestParam String rawDecklist,
                                 @RequestParam(defaultValue = "false") boolean skipUnrecognized,
+                                @AuthenticationPrincipal UserDetailsDto details,
                                 Model model) {
+        requireOwnership(deckId, details);
         Deck deck = deckService.getDeck(deckId);
         String original = cardProcessingService.exportDecklist(deck);
         CardProcessingService.ParsedDecklistResult resolved = cardProcessingService.resolveDecklistCards(rawDecklist);
@@ -99,20 +112,49 @@ public class DeckManagementController {
         deck.calculateDeckColors();
         deck.setLastUpdated(ZonedDateTime.now(ZoneOffset.UTC));
         deckService.saveDeck(deck);
-        return "redirect:/user/deck/" + deckId;
+        return "redirect:/user/deck/" + deck.getId();
     }
 
     @PostMapping("/deck/save-deck-state")
-    public String saveDeckState(@ModelAttribute DeckStateForm form) {
+    public String saveDeckState(@ModelAttribute DeckStateForm form,
+                                @AuthenticationPrincipal UserDetailsDto details) {
+        if (form.getDeckId() != null && !form.getDeckId().isBlank()) {
+            UUID deckUuid = parseUuidOrNull(form.getDeckId());
+            if (deckUuid != null && deckService.deckExists(deckUuid)
+                    && !deckService.isDeckOwnedByUser(deckUuid, details.getUser().getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+            }
+        }
         Deck deck = deckBuilderService.buildDeck(form);
         Deck saved = deckService.saveDeck(deck);
         return "redirect:/user/deck/" + saved.getId();
     }
 
-    @RequestMapping(value = "/deck/{deckId}/delete", method = {RequestMethod.GET, RequestMethod.DELETE})
-    public String deleteDeck(@PathVariable String deckId) {
+    @RequestMapping(value = "/deck/{deckId}/delete", method = {RequestMethod.POST, RequestMethod.DELETE})
+    public String deleteDeck(@PathVariable String deckId,
+                             @AuthenticationPrincipal UserDetailsDto details) {
+        requireOwnership(deckId, details);
         deckService.deleteDeck(deckId);
         return "redirect:/user/decks";
+    }
+
+    private void requireOwnership(String deckId, UserDetailsDto details) {
+        UUID deckUuid = parseUuidOrNull(deckId);
+        if (deckUuid == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid deck ID");
+        }
+        if (details == null || details.getUser() == null
+                || !deckService.isDeckOwnedByUser(deckUuid, details.getUser().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+    }
+
+    private static UUID parseUuidOrNull(String raw) {
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private static String cardZoneKey(Card card) {

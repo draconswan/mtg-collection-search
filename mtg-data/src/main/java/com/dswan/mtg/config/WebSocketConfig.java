@@ -29,7 +29,20 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws-refresh")
                 .addInterceptors(new AuthHandshakeInterceptor())
-                .setAllowedOriginPatterns("*");
+                .setAllowedOriginPatterns(
+                        "http://localhost",
+                        "https://localhost",
+                        "http://localhost:*",
+                        "https://localhost:*",
+                        "http://127.0.0.1",
+                        "https://127.0.0.1",
+                        "http://127.0.0.1:*",
+                        "https://127.0.0.1:*",
+                        "http://mtgcollection.test",
+                        "https://mtgcollection.test",
+                        "http://mtgcollection.test:*",
+                        "https://mtgcollection.test:*"
+                );
     }
 
     @Override

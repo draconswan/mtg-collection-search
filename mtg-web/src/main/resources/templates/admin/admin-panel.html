@@ -138,7 +138,11 @@
             force: forceCheckbox.checked,
             updateSets: updateSetsCheckbox.checked,
 
-            onStatus: msg => log.innerHTML = `<div>${msg}</div>`,
+            onStatus: msg => {
+                const line = document.createElement("div");
+                line.textContent = msg;
+                log.replaceChildren(line);
+            },
             onCount: count => {
                 bar.style.width = "100%";
                 if (count > 0) {
@@ -146,7 +150,9 @@
                 }
             },
             onComplete: () => {
-                log.innerHTML = `<div>Completed</div>`;
+                const line = document.createElement("div");
+                line.textContent = "Completed";
+                log.replaceChildren(line);
                 bar.classList.remove("progress-bar-striped", "progress-bar-animated");
                 bar.classList.add("bg-success");
             }

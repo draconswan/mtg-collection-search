@@ -47,14 +47,14 @@
             //Delete Deck Chicken Assertion
             const modal = new bootstrap.Modal(document.getElementById("deleteDeckModal"));
             const message = document.getElementById("deleteDeckMessage");
-            const confirmBtn = document.getElementById("confirmDeleteDeckBtn");
+            const confirmForm = document.getElementById("confirmDeleteDeckForm");
             document.querySelectorAll(".delete-deck-btn").forEach(btn => {
                 btn.addEventListener("click", () => {
                     const deckId = btn.dataset.deckId;
                     const deckName = btn.dataset.deckName;
                     message.textContent =
                         `Are you absolutely sure you want to delete the deck "${deckName}"? This action cannot be undone.`;
-                    confirmBtn.href = `/user/deck/${deckId}/delete`;
+                    confirmForm.action = `/user/deck/${encodeURIComponent(deckId)}/delete`;
                     modal.show();
                 });
             });
@@ -133,10 +133,11 @@
                         class="btn btn-secondary"
                         data-bs-dismiss="modal">Cancel
                 </button>
-                <a id="confirmDeleteDeckBtn"
-                   class="btn btn-danger">
-                    Delete
-                </a>
+                <form id="confirmDeleteDeckForm" method="post" th:action="@{/user/decks}">
+                    <button type="submit" class="btn btn-danger">
+                        Delete
+                    </button>
+                </form>
             </div>
         </div>
     </div>

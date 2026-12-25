@@ -5,11 +5,20 @@
         return;
     }
 
+    function isSafeImageUrl(url) {
+        try {
+            const parsed = new URL(url, window.location.origin);
+            return parsed.protocol === "https:" || parsed.protocol === "http:";
+        } catch {
+            return false;
+        }
+    }
+
     function showPreview(imgUrl) {
-        if (!imgUrl) return;
+        if (!imgUrl || !isSafeImageUrl(imgUrl)) return;
 
         if (cache[imgUrl]) {
-            preview.innerHTML = cache[imgUrl];
+            preview.replaceChildren(cache[imgUrl].cloneNode(true));
             preview.classList.add("visible");
             return;
         }
@@ -20,9 +29,8 @@
         img.style.maxWidth = "200px";
 
         img.onload = () => {
-            const html = `<img src="${imgUrl}" alt="Card image" style="max-width:200px;">`;
-            cache[imgUrl] = html;
-            preview.innerHTML = html;
+            cache[imgUrl] = img;
+            preview.replaceChildren(img.cloneNode(true));
             preview.classList.add("visible");
         };
     }

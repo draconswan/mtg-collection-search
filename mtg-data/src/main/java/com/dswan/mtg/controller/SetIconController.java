@@ -43,7 +43,10 @@ public class SetIconController {
                                 "<svg fill=\"" + color + "\" "
                         );
                     }
-                    return ResponseEntity.ok(coloredIcon);
+                    return ResponseEntity.ok()
+                            .header("Content-Security-Policy", "sandbox")
+                            .header("X-Content-Type-Options", "nosniff")
+                            .body(coloredIcon);
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

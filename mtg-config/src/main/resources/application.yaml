@@ -15,7 +15,7 @@ spring:
   application:
     name: MTG Collection Search
   datasource:
-    url: jdbc:postgresql://localhost:5432/mtg-database
+    url: jdbc:postgresql://localhost:5432/mtg-database?reWriteBatchedInserts=true
     username: postgres
     password: mypass
     driver-class-name: org.postgresql.Driver

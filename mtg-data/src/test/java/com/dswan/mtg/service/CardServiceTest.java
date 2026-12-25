@@ -18,6 +18,13 @@ import static org.mockito.Mockito.when;
 class CardServiceTest {
 
     @Test
+    void escapeLikePatternEscapesWildcardsAndBackslash() {
+        assertEquals("", CardService.escapeLikePattern(null));
+        assertEquals("Lightning Bolt", CardService.escapeLikePattern("Lightning Bolt"));
+        assertEquals("100\\%\\_\\\\test", CardService.escapeLikePattern("100%_\\test"));
+    }
+
+    @Test
     void toScryfallLegalityKeyNormalizesFormats() {
         assertNull(CardService.toScryfallLegalityKey(null));
         assertNull(CardService.toScryfallLegalityKey("  "));

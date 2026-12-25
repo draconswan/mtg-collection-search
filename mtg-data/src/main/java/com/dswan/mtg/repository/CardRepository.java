@@ -47,15 +47,15 @@ public interface CardRepository extends JpaRepository<CardEntity, UUID> {
             WITH matched AS (
                 SELECT *
                 FROM card c
-                WHERE lower(c.name) LIKE lower(CONCAT('%', :namePart, '%'))
-                   OR lower(split_part(c.name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%'))
-                   OR lower(split_part(c.name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%'))
-                   OR lower(c.flavor_name) LIKE lower(CONCAT('%', :namePart, '%'))
-                   OR lower(split_part(c.flavor_name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%'))
-                   OR lower(split_part(c.flavor_name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%'))
-                   OR lower(c.printed_name) LIKE lower(CONCAT('%', :namePart, '%'))
-                   OR lower(split_part(c.printed_name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%'))
-                   OR lower(split_part(c.printed_name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%'))
+                WHERE lower(c.name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                   OR lower(split_part(c.name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                   OR lower(split_part(c.name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                   OR lower(c.flavor_name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                   OR lower(split_part(c.flavor_name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                   OR lower(split_part(c.flavor_name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                   OR lower(c.printed_name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                   OR lower(split_part(c.printed_name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                   OR lower(split_part(c.printed_name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
             )
             SELECT DISTINCT ON (set_code, collector_number)
                    *

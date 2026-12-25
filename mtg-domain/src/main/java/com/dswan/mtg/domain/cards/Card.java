@@ -21,6 +21,8 @@ import java.util.Map;
 @AllArgsConstructor
 @Slf4j
 public class Card {
+    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
+
     //Fields from the Scryfall JSON
     private String id;
     private String oracleId;
@@ -121,12 +123,11 @@ public class Card {
         if (this.typeLine == null && CollectionUtils.isNotEmpty(this.cardFaces)) {
             this.typeLine = this.cardFaces.getFirst().getTypeLine();
         }
-        ObjectMapper mapper = new ObjectMapper();
         try {
-            this.pricesList = mapper.writeValueAsString(prices);
-            this.images = mapper.writeValueAsString(imageUris);
+            this.pricesList = JSON_MAPPER.writeValueAsString(prices);
+            this.images = JSON_MAPPER.writeValueAsString(imageUris);
             if (this.legalities != null) {
-                this.legalitiesList = mapper.writeValueAsString(this.legalities);
+                this.legalitiesList = JSON_MAPPER.writeValueAsString(this.legalities);
             }
         } catch (Exception e) {
             log.error("Error serializing JSON fields", e);
@@ -142,16 +143,15 @@ public class Card {
             this.games = Arrays.asList(gamesList.split(","));
         }
         this.convertedManaCost = CardProcessingUtil.calculateCMC(this.manaCost);
-        ObjectMapper mapper = new ObjectMapper();
         try {
             if (StringUtils.isNotEmpty(this.pricesList)) {
-                this.prices = mapper.readValue(pricesList, Prices.class);
+                this.prices = JSON_MAPPER.readValue(pricesList, Prices.class);
             }
             if (StringUtils.isNotEmpty(this.images)) {
-                this.imageUris = mapper.readValue(images, Images.class);
+                this.imageUris = JSON_MAPPER.readValue(images, Images.class);
             }
             if (StringUtils.isNotEmpty(this.legalitiesList)) {
-                this.legalities = mapper.readValue(this.legalitiesList, new TypeReference<>() {
+                this.legalities = JSON_MAPPER.readValue(this.legalitiesList, new TypeReference<>() {
                 });
             }
         } catch (Exception e) {

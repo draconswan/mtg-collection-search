@@ -17,6 +17,8 @@ public interface DeckRepository extends JpaRepository<DeckEntity, UUID> {
 
     List<DeckEntity> findByUserEntityId(Long userId);
 
+    boolean existsByIdAndUserEntityId(UUID id, Long userId);
+
     @Query("""
             SELECT
                 d.id AS deckId,

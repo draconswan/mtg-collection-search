@@ -29,12 +29,20 @@ const CardRowActions = (() => {
     // Helpers
     // --------------------------
 
+    function getCsrfHeaders() {
+        const headers = {"Content-Type": "application/x-www-form-urlencoded"};
+        const token = document.querySelector("meta[name='_csrf']")?.content;
+        const headerName = document.querySelector("meta[name='_csrf_header']")?.content || "X-CSRF-TOKEN";
+        if (token) {
+            headers[headerName] = token;
+        }
+        return headers;
+    }
+
     async function post(url, body) {
         const response = await fetch(url, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/x-www-form-urlencoded"
-            },
+            headers: getCsrfHeaders(),
             body: new URLSearchParams(body)
         });
         if (!response.ok) {
@@ -531,14 +539,12 @@ const CardRowActions = (() => {
                     activeRow = null;
                 });
                 const template = document.getElementById("card-action-panel-template");
-                const content = template.innerHTML;
                 new bootstrap.Popover(button, {
                     html: true,
-                    sanitize: false,
                     placement: "left",
                     trigger: "focus",
                     container: "body",
-                    content: content
+                    content: () => template.content.firstElementChild.cloneNode(true)
                 });
             });
     }
