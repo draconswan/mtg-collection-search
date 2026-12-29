@@ -32,6 +32,7 @@ public class Card {
     private String lang;
     private String releasedAt;
     private String scryfallUri;
+    private String layout;
     private List<CardFace> cardFaces;
     private Images imageUris;
     private String manaCost;

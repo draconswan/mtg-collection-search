@@ -61,6 +61,13 @@ body.no-header {
     break-inside: avoid;
 }
 
+@media (min-width: 992px) {
+    .deck-sidebar-sticky {
+        position: sticky;
+        top: 86px;
+    }
+}
+
 /* Mobile fallback */
 @media (max-width: 768px) {
     .deck-columns,

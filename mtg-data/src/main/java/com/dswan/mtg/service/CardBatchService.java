@@ -30,7 +30,7 @@ public class CardBatchService {
             id, oracle_id, name, flavor_name, printed_name, scryfall_uri,
             images, lang, released_at, type_line, color, mana_cost,
             set_code, set_name, set_type, rarity, collector_number,
-            games_list, prices_list, legalities
+            games_list, prices_list, legalities, layout
             """;
 
     private static final String UPSERT_SET_AND_WHERE = """
@@ -53,24 +53,25 @@ public class CardBatchService {
                 collector_number = EXCLUDED.collector_number,
                 games_list = EXCLUDED.games_list,
                 prices_list = EXCLUDED.prices_list,
-                legalities = EXCLUDED.legalities
+                legalities = EXCLUDED.legalities,
+                layout = EXCLUDED.layout
             WHERE (
                 card.oracle_id, card.name, card.flavor_name, card.printed_name,
                 card.scryfall_uri, card.images, card.lang, card.released_at,
                 card.type_line, card.color, card.mana_cost, card.set_code,
                 card.set_name, card.set_type, card.rarity, card.collector_number,
-                card.games_list, card.prices_list, card.legalities
+                card.games_list, card.prices_list, card.legalities, card.layout
             ) IS DISTINCT FROM (
                 EXCLUDED.oracle_id, EXCLUDED.name, EXCLUDED.flavor_name, EXCLUDED.printed_name,
                 EXCLUDED.scryfall_uri, EXCLUDED.images, EXCLUDED.lang, EXCLUDED.released_at,
                 EXCLUDED.type_line, EXCLUDED.color, EXCLUDED.mana_cost, EXCLUDED.set_code,
                 EXCLUDED.set_name, EXCLUDED.set_type, EXCLUDED.rarity, EXCLUDED.collector_number,
-                EXCLUDED.games_list, EXCLUDED.prices_list, EXCLUDED.legalities
+                EXCLUDED.games_list, EXCLUDED.prices_list, EXCLUDED.legalities, EXCLUDED.layout
             )
             """;
 
     private static final String BATCH_UPSERT_SQL =
-            "INSERT INTO card (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "INSERT INTO card (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     + UPSERT_SET_AND_WHERE;
 
     private static final String CREATE_STAGING_SQL =
@@ -124,6 +125,7 @@ public class CardBatchService {
             ps.setString(18, card.getGamesList());
             ps.setString(19, card.getPricesList());
             ps.setString(20, card.getLegalities());
+            ps.setString(21, card.getLayout());
         });
     }
 
@@ -297,6 +299,8 @@ public class CardBatchService {
         appendCopyField(sb, card.getPricesList());
         sb.append('\t');
         appendCopyField(sb, card.getLegalities());
+        sb.append('\t');
+        appendCopyField(sb, card.getLayout());
         sb.append('\n');
     }
 

@@ -73,6 +73,9 @@ public class CardEntity {
     @Column(name = "legalities")
     private String legalities;
 
+    @Column(name = "layout")
+    private String layout;
+
     @Transient
     public String getDisplayName() {
         if (!"en".equals(lang)) {

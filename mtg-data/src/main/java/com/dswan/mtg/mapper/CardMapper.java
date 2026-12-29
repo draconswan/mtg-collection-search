@@ -32,6 +32,7 @@ public class CardMapper {
         c.setGamesList(e.getGamesList());
         c.setPricesList(e.getPricesList());
         c.setLegalitiesList(e.getLegalities());
+        c.setLayout(e.getLayout());
         c.hydrateFromEntity();
         return c;
     }
@@ -62,6 +63,7 @@ public class CardMapper {
         e.setGamesList(c.getGamesList());
         e.setPricesList(c.getPricesList());
         e.setLegalities(c.getLegalitiesList());
+        e.setLayout(c.getLayout());
         return e;
     }
 }

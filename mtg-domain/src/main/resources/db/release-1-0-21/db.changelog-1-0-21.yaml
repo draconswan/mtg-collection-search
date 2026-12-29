@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 000-add-card-layout-column.sql
+      author: dswan
+      dbms: postgresql
+      comment: Add layout column to card table to restrict secondary-face matching in search
+      changes:
+        - sqlFile:
+            path: db/release-1-0-21/changeset/000-add-card-layout-column.sql
+            relativeToChangelogFile: false

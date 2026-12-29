@@ -33,6 +33,7 @@ class CardBatchServiceTest {
         card.setColor(null); // should encode as empty string, not \N
         card.setSetCode("drc");
         card.setLegalities("{\"standard\":\"legal\"}");
+        card.setLayout("prepare");
 
         StringBuilder sb = new StringBuilder();
         CardBatchService.appendCopyLine(sb, card);
@@ -40,7 +41,7 @@ class CardBatchServiceTest {
         String line = sb.toString();
         assertTrue(line.endsWith("\n"));
         String[] cols = line.substring(0, line.length() - 1).split("\t", -1);
-        assertEquals(20, cols.length);
+        assertEquals(21, cols.length);
         assertEquals(id.toString(), cols[0]);
         assertEquals("oracle-1", cols[1]);
         assertEquals("Card\\\\Name", cols[2]);
@@ -51,6 +52,7 @@ class CardBatchServiceTest {
         assertEquals("", cols[10]); // color
         assertEquals("drc", cols[12]);
         assertEquals("{\"standard\":\"legal\"}", cols[19]);
+        assertEquals("prepare", cols[20]);
     }
 
     @Test

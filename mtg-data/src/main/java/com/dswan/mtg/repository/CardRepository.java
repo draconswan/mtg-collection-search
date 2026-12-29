@@ -19,13 +19,13 @@ public interface CardRepository extends JpaRepository<CardEntity, UUID> {
                 FROM card c
                 WHERE lower(c.name) = lower(:cardName)
                     OR lower(split_part(c.name, ' // ', 1)) = lower(:cardName)
-                    OR lower(split_part(c.name, ' // ', 2)) = lower(:cardName)
+                    OR (c.layout IS DISTINCT FROM 'prepare' AND c.layout IS DISTINCT FROM 'adventure' AND lower(split_part(c.name, ' // ', 2)) = lower(:cardName))
                     OR lower(c.flavor_name) = lower(:cardName)
                     OR lower(split_part(c.flavor_name, ' // ', 1)) = lower(:cardName)
-                    OR lower(split_part(c.flavor_name, ' // ', 2)) = lower(:cardName)
+                    OR (c.layout IS DISTINCT FROM 'prepare' AND c.layout IS DISTINCT FROM 'adventure' AND lower(split_part(c.flavor_name, ' // ', 2)) = lower(:cardName))
                     OR lower(c.printed_name) = lower(:cardName)
                     OR lower(split_part(c.printed_name, ' // ', 1)) = lower(:cardName)
-                    OR lower(split_part(c.printed_name, ' // ', 2)) = lower(:cardName)
+                    OR (c.layout IS DISTINCT FROM 'prepare' AND c.layout IS DISTINCT FROM 'adventure' AND lower(split_part(c.printed_name, ' // ', 2)) = lower(:cardName))
             )
             SELECT DISTINCT ON (set_code, collector_number)
                    *
@@ -47,15 +47,20 @@ public interface CardRepository extends JpaRepository<CardEntity, UUID> {
             WITH matched AS (
                 SELECT *
                 FROM card c
-                WHERE lower(c.name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                WHERE (
+                        (
+                            (c.layout IS DISTINCT FROM 'prepare' AND c.layout IS DISTINCT FROM 'adventure')
+                            OR POSITION('//' IN :namePart) > 0
+                        )
+                        AND (
+                            lower(c.name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                            OR lower(c.flavor_name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                            OR lower(c.printed_name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
+                        )
+                    )
                    OR lower(split_part(c.name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
-                   OR lower(split_part(c.name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
-                   OR lower(c.flavor_name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
                    OR lower(split_part(c.flavor_name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
-                   OR lower(split_part(c.flavor_name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
-                   OR lower(c.printed_name) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
                    OR lower(split_part(c.printed_name, ' // ', 1)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
-                   OR lower(split_part(c.printed_name, ' // ', 2)) LIKE lower(CONCAT('%', :namePart, '%')) ESCAPE '\\'
             )
             SELECT DISTINCT ON (set_code, collector_number)
                    *

@@ -123,18 +123,20 @@
                 </div>
                 <div class="row deck-columns">
                     <div class="col-lg-2">
-                        <div id="card-preview" class="card-preview">
-                            <img th:src="${deckView.previewCard}" alt="Card image" style="max-width:200px;">
-                        </div>
-                        <div class="mt-2">
-                            <div class="d-flex gap-2 align-items-center">
-                                <label for="card-sort-order" class="mb-0">Sort:</label>
-                                <select id="card-sort-order"
-                                        class="form-select form-select-sm"
-                                        style="width: auto;">
-                                    <option value="cmc">Mana Value</option>
-                                    <option value="name">Name</option>
-                                </select>
+                        <div class="deck-sidebar-sticky">
+                            <div id="card-preview" class="card-preview">
+                                <img th:src="${deckView.previewCard}" alt="Card image" style="max-width:200px;">
+                            </div>
+                            <div class="mt-2">
+                                <div class="d-flex gap-2 align-items-center">
+                                    <label for="card-sort-order" class="mb-0">Sort:</label>
+                                    <select id="card-sort-order"
+                                            class="form-select form-select-sm"
+                                            style="width: auto;">
+                                        <option value="cmc">Mana Value</option>
+                                        <option value="name">Name</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </div>
