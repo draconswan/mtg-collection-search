@@ -208,6 +208,23 @@ public class DeckController {
         return ResponseEntity.ok(success);
     }
 
+    @PostMapping("/{deckId}/update-checked-quantity")
+    @ResponseBody
+    public ResponseEntity<Boolean> updateCardCheckedQuantity(@PathVariable UUID deckId,
+                                                             @RequestParam UUID cardId,
+                                                             @RequestParam String zone,
+                                                             @RequestParam Integer checkedQuantity,
+                                                             @AuthenticationPrincipal UserDetailsDto details) {
+        if (checkedQuantity == null || checkedQuantity < 0) {
+            return ResponseEntity.badRequest().body(false);
+        }
+        if (!isOwnedByCurrentUser(deckId, details)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(false);
+        }
+        Boolean success = deckService.updateDeckCardCheckedQuantity(deckId, cardId, zone, checkedQuantity);
+        return ResponseEntity.ok(success);
+    }
+
     @PostMapping("/{deckId}/update-zone")
     public ResponseEntity<?> updateZone(@PathVariable String deckId,
                                         @RequestParam String cardId,
@@ -256,7 +273,7 @@ public class DeckController {
     @PostMapping("/{deckId}/update-checked-existing")
     public ResponseEntity<Boolean> updateCheckedExisting(@PathVariable UUID deckId,
                                                          @RequestParam UUID cardId,
-                                                         @RequestParam String zone,
+                                                         @RequestParam(required = false) String zone,
                                                          @RequestParam Integer quantity,
                                                          @AuthenticationPrincipal UserDetailsDto details) {
         if (quantity == null || quantity < 1) {

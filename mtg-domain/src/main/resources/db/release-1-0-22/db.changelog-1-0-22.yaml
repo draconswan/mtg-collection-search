@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 000-add-checked-quantity-column.sql
+      author: dswan
+      dbms: postgresql
+      comment: Add checked_quantity column to user_deck_cards for partial copy tracking
+      changes:
+        - sqlFile:
+            path: db/release-1-0-22/changeset/000-add-checked-quantity-column.sql
+            relativeToChangelogFile: false

@@ -4,11 +4,13 @@
     <title>Card Checklist</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon"/>
     <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <script src="/js/toast-manager.js" defer></script>
     <script src="/js/mana-symbols.js" defer></script>
     <script src="/js/checkbox-sync.js" defer></script>
     <script src="/js/card-preview.js" defer></script>
     <script src="/js/filters.js" defer></script>
     <script src="/js/layout-toggle.js" defer></script>
+    <script src="/js/checklist-save.js" defer></script>
 </head>
 <body>
 <!-- Header Fragment -->
@@ -16,7 +18,12 @@
 
 <main class="container py-4">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-        <h1 class="mb-0">Card Checklist</h1>
+        <div>
+            <h1 class="mb-0">Card Checklist</h1>
+            <p class="text-muted mb-0 d-print-none" th:if="${deckId != null}">
+                Saving found cards to: <strong th:text="${deckName}"></strong>
+            </p>
+        </div>
         <div class="d-flex gap-2 d-print-none">
             <button class="btn btn-primary" onclick="window.print()">
                 <i class="bi bi-printer"></i> Print Checklist
@@ -117,12 +124,29 @@
 
                                 <!-- Card Name -->
                                 <td>
-                                    <a th:href="${card.scryfallUri}"
-                                       th:text="${card.displayName}"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
-                                       class="card-link"
-                                       th:attr="data-img-url=${card.imageUris.normal}"/>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button"
+                                                class="btn btn-sm btn-success rounded-pill p-1 lh-1 add-card-btn d-print-none"
+                                                title="Save 1 copy of this printing to deck"
+                                                th:if="${deckId != null}"
+                                                th:attr="data-deck-id=${deckId},
+                                                         data-deck-name=${deckName},
+                                                         data-card-id=${card.id},
+                                                         data-card-name=${card.name},
+                                                         data-needed-qty=${card.quantity != null and card.quantity > 0 ? card.quantity : 1}">
+                                            <i class="bi bi-plus"></i>
+                                        </button>
+                                        <a th:href="${card.scryfallUri}"
+                                           th:text="${card.displayName}"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           class="card-link"
+                                           th:attr="data-img-url=${card.imageUris.normal}"/>
+                                        <span class="badge bg-secondary-subtle text-dark border qty-remaining-badge"
+                                              th:if="${card.quantity != null and card.quantity > 1}"
+                                              th:attr="data-card-name=${card.name}"
+                                              th:text="'x' + ${card.quantity}"></span>
+                                    </div>
                                 </td>
 
                                 <!-- Rarity Badge -->
@@ -163,5 +187,6 @@
     <strong>Magic Checklist</strong><br/>
     <span th:text="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}"></span>
 </footer>
+<th:block th:replace="~{fragments/toast :: toastContainer}"></th:block>
 </body>
 </html>

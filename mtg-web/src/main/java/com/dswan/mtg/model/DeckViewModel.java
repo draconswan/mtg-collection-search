@@ -79,6 +79,7 @@ public class DeckViewModel {
                     cardStateForm.setCardId(card.getId());
                     cardStateForm.setQuantity(card.getQuantity());
                     cardStateForm.setChecked(card.isChecked());
+                    cardStateForm.setCheckedQuantity(card.getCheckedQuantity());
                     cardStateForm.setZone(card.getLocation());
                     return cardStateForm;
                 })
@@ -143,6 +144,7 @@ public class DeckViewModel {
                     cardStateForm.setCardId(entry.getCard().getId());
                     cardStateForm.setQuantity(entry.getQuantity());
                     cardStateForm.setChecked(entry.getCard().isChecked());
+                    cardStateForm.setCheckedQuantity(entry.getCard().getCheckedQuantity());
                     cardStateForm.setProxy(entry.getCard().isProxy());
                     cardStateForm.setZone(entry.getCard().getLocation());
                     return cardStateForm;

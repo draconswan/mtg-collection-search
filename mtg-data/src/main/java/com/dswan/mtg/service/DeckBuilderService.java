@@ -54,12 +54,25 @@ public class DeckBuilderService {
         if (!CollectionUtils.isEmpty(deckStateForm.getCards())) {
             List<Card> cards = new ArrayList<>();
             for (CardStateForm cs : deckStateForm.getCards()) {
+                if (cs == null || cs.getCardId() == null || cs.getCardId().isBlank()) {
+                    continue;
+                }
                 Card card = cardRepository.findById(UUID.fromString(cs.getCardId()))
                         .map(CardMapper::toDomain)
                         .orElseThrow(() -> new RuntimeException("Card not found: " + cs.getCardId()));
-                card.setChecked(cs.isChecked());
+                int qty = cs.getQuantity();
+                int checkedQty;
+                if (cs.isChecked()) {
+                    checkedQty = qty;
+                } else if (cs.getCheckedQuantity() != null) {
+                    checkedQty = Math.max(0, Math.min(cs.getCheckedQuantity(), qty));
+                } else {
+                    checkedQty = 0;
+                }
+                card.setChecked(qty > 0 && checkedQty >= qty);
+                card.setCheckedQuantity(checkedQty);
                 card.setProxy(cs.isProxy());
-                card.setQuantity(cs.getQuantity());
+                card.setQuantity(qty);
                 card.setLocation(cs.getZone());
                 cards.add(card);
             }

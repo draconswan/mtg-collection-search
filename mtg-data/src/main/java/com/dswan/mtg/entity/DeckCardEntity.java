@@ -27,6 +27,9 @@ public class DeckCardEntity {
     @Column(nullable = false)
     private Boolean checked = false;
 
+    @Column(name = "checked_quantity", nullable = false)
+    private Integer checkedQuantity = 0;
+
     @Column(nullable = false)
     private Boolean proxy = false;
 }

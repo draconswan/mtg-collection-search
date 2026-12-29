@@ -21,6 +21,10 @@ const CardRowActions = (() => {
             quantity: parseInt(
                 activeRow.dataset.quantity || "0",
                 10
+            ),
+            checkedQuantity: parseInt(
+                activeRow.dataset.checkedQuantity || "0",
+                10
             )
         };
     }
@@ -57,6 +61,14 @@ const CardRowActions = (() => {
         const display = row.querySelector(".quantity-value");
         if (display) {
             display.textContent = quantity;
+        }
+        const hiddenQty = row.querySelector("input[type='hidden'][name$='.quantity']");
+        if (hiddenQty) {
+            hiddenQty.value = quantity;
+        }
+        const actionsCol = row.querySelector(".card-col-actions");
+        if (actionsCol) {
+            actionsCol.dataset.cardQty = quantity;
         }
     }
 
@@ -474,6 +486,148 @@ const CardRowActions = (() => {
     }
 
     // --------------------------
+    // Split / Set Owned Copies
+    // --------------------------
+
+    function showSplitOwnedError(message) {
+        const errorEl = document.getElementById("splitOwnedError");
+        if (!errorEl) {
+            return;
+        }
+        if (message) {
+            errorEl.textContent = message;
+            errorEl.classList.remove("d-none");
+        } else {
+            errorEl.textContent = "";
+            errorEl.classList.add("d-none");
+        }
+    }
+
+    function updateSplitOwnedSummary() {
+        const summaryEl = document.getElementById("splitOwnedSummary");
+        const qtyInput = document.getElementById("splitOwnedQtyInput");
+        const totalQty = parseInt(document.getElementById("splitOwnedTotalQty")?.value || "0", 10);
+        if (!summaryEl || !qtyInput) {
+            return;
+        }
+        const owned = Math.max(0, Math.min(parseInt(qtyInput.value, 10) || 0, totalQty));
+        const needed = Math.max(0, totalQty - owned);
+        summaryEl.textContent = `${owned} owned, ${needed} still needed (of ${totalQty} total).`;
+    }
+
+    function openSplitOwnedDialog() {
+        const ctx = getContext();
+        if (!ctx) {
+            return;
+        }
+        document.getElementById("splitOwnedCardId").value = ctx.cardId;
+        document.getElementById("splitOwnedDeckId").value = ctx.deckId;
+        document.getElementById("splitOwnedZone").value = ctx.zone;
+        document.getElementById("splitOwnedTotalQty").value = String(ctx.quantity);
+        document.getElementById("splitOwnedCardName").textContent = ctx.cardName;
+
+        const qtyInput = document.getElementById("splitOwnedQtyInput");
+        qtyInput.min = "0";
+        qtyInput.max = String(ctx.quantity);
+        qtyInput.value = String(Math.max(0, Math.min(ctx.checkedQuantity, ctx.quantity)));
+
+        updateSplitOwnedSummary();
+        showSplitOwnedError("");
+
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById("splitOwnedModal")
+        ).show();
+    }
+
+    function applyRowCheckedQuantity(row, checkedQty, totalQty) {
+        row.dataset.checkedQuantity = String(checkedQty);
+        const hiddenCheckedQty = row.querySelector(".checked-qty-hidden");
+        if (hiddenCheckedQty) {
+            hiddenCheckedQty.value = String(checkedQty);
+        }
+
+        const cb = row.querySelector(".tri-check");
+        if (cb) {
+            const isFullyOwned = totalQty > 0 && checkedQty >= totalQty;
+            cb.dataset.checked = String(isFullyOwned);
+            cb.dataset.proxy = "false";
+            cb.checked = isFullyOwned;
+            const proxyInput = row.querySelector(".proxy-hidden");
+            if (proxyInput) {
+                proxyInput.value = "false";
+            }
+            const visual = cb.nextElementSibling;
+            if (visual) {
+                visual.classList.remove("tri-check-none", "tri-check-owned", "tri-check-proxy");
+                visual.classList.add(isFullyOwned ? "tri-check-owned" : "tri-check-none");
+            }
+        }
+
+        const nameCol = row.querySelector(".card-col-name");
+        let badge = row.querySelector(".partial-checked-badge");
+        if (checkedQty > 0 && checkedQty < totalQty) {
+            if (!badge && nameCol) {
+                badge = document.createElement("span");
+                badge.className = "badge bg-info-subtle text-dark border ms-1 partial-checked-badge";
+                nameCol.appendChild(badge);
+            }
+            if (badge) {
+                badge.textContent = `${checkedQty}/${totalQty}`;
+            }
+        } else if (badge) {
+            badge.remove();
+        }
+    }
+
+    async function confirmSplitOwned() {
+        const cardId = document.getElementById("splitOwnedCardId").value;
+        const deckId = document.getElementById("splitOwnedDeckId").value;
+        const zone = document.getElementById("splitOwnedZone").value;
+        const totalQty = parseInt(document.getElementById("splitOwnedTotalQty").value || "0", 10);
+        const qtyInput = document.getElementById("splitOwnedQtyInput");
+        const checkedQuantity = parseInt(qtyInput.value, 10);
+
+        if (Number.isNaN(checkedQuantity) || checkedQuantity < 0 || checkedQuantity > totalQty) {
+            showSplitOwnedError(`Enter a value between 0 and ${totalQty}.`);
+            return;
+        }
+
+        const btn = document.getElementById("confirmSplitOwnedBtn");
+        if (btn) {
+            btn.disabled = true;
+        }
+        showSplitOwnedError("");
+
+        try {
+            await post(
+                `/api/v1/decks/${encodeURIComponent(deckId)}/update-checked-quantity`,
+                {
+                    cardId,
+                    zone,
+                    checkedQuantity
+                }
+            );
+            const row = document.querySelector(
+                `.card-row[data-card-id="${CSS.escape(cardId)}"][data-zone="${CSS.escape(zone)}"]`
+            );
+            if (row) {
+                applyRowCheckedQuantity(row, checkedQuantity, totalQty);
+            }
+            bootstrap.Modal.getInstance(document.getElementById("splitOwnedModal"))?.hide();
+            document.dispatchEvent(new CustomEvent("card-row-changed"));
+            if (typeof ToastManager !== "undefined") {
+                ToastManager.success(`Updated owned copies (${checkedQuantity}/${totalQty}).`);
+            }
+        } catch (err) {
+            showSplitOwnedError(err.message || "Failed to update owned copies.");
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+            }
+        }
+    }
+
+    // --------------------------
     // Event Delegation
     // --------------------------
 
@@ -493,6 +647,12 @@ const CardRowActions = (() => {
         const printingBtn = event.target.closest(".change-printing-open-btn");
         if (printingBtn) {
             openChangePrintingDialog();
+            return;
+        }
+
+        const splitOwnedBtn = event.target.closest(".split-owned-open-btn");
+        if (splitOwnedBtn) {
+            openSplitOwnedDialog();
             return;
         }
 
@@ -561,6 +721,13 @@ const CardRowActions = (() => {
             ?.addEventListener("click", confirmChangePrinting);
     }
 
+    function initSplitOwnedModal() {
+        document.getElementById("splitOwnedQtyInput")
+            ?.addEventListener("input", updateSplitOwnedSummary);
+        document.getElementById("confirmSplitOwnedBtn")
+            ?.addEventListener("click", confirmSplitOwned);
+    }
+
     // --------------------------
     // Init
     // --------------------------
@@ -569,6 +736,7 @@ const CardRowActions = (() => {
         initPopovers();
         initMoveCardModal();
         initChangePrintingModal();
+        initSplitOwnedModal();
         document.addEventListener("click", handleClick);
     }
 

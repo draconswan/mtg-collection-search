@@ -18,16 +18,8 @@ public interface CardReportRepository extends JpaRepository<DeckEntity, Long> {
             SELECT
                 udc.card_id,
                 SUM(udc.quantity) AS total_count,
-                SUM(CASE
-                    WHEN udc.checked = TRUE
-                    THEN udc.quantity
-                    ELSE 0
-                END) AS checked_count,
-                SUM(CASE
-                    WHEN udc.checked IS NOT TRUE
-                    THEN udc.quantity
-                    ELSE 0
-                END) AS unchecked_count
+                SUM(udc.checked_quantity) AS checked_count,
+                SUM(GREATEST(udc.quantity - udc.checked_quantity, 0)) AS unchecked_count
             FROM user_decks ud
             JOIN user_deck_cards udc
                 ON ud.id = udc.deck_id

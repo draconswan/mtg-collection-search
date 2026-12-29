@@ -62,6 +62,8 @@ public class Card {
     @Transient
     private boolean checked = false;
     @Transient
+    private Integer checkedQuantity = 0;
+    @Transient
     private boolean proxy = false;
     @Transient
     private String location = "mainboard";

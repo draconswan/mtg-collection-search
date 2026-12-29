@@ -26,12 +26,7 @@ public interface DeckRepository extends JpaRepository<DeckEntity, UUID> {
                 d.deckType AS deckType,
                 dc.id.location AS location,
                 COALESCE(SUM(dc.quantity), 0) AS quantity,
-                COALESCE(SUM(
-                    CASE WHEN dc.checked = true
-                         THEN dc.quantity
-                         ELSE 0
-                    END
-                ), 0) AS checkedQuantity,
+                COALESCE(SUM(dc.checkedQuantity), 0) AS checkedQuantity,
                 COALESCE(SUM(
                     CASE WHEN dc.proxy = true
                          THEN dc.quantity

@@ -270,11 +270,15 @@ public class DeckService {
             DeckCardEntity deckCardEntity = deckCardRepository.findById(deckCardId)
                     .orElseThrow(() -> new RuntimeException(String.format("Card with id %s not found in deck with id %s", cardId, deckId)));
             int oldQuantity = deckCardEntity.getQuantity();
+            int oldCheckedQty = effectiveCheckedQuantity(deckCardEntity);
+            int newCheckedQty = Math.min(oldCheckedQty, newQuantity);
             deckCardEntity.setQuantity(newQuantity);
+            deckCardEntity.setCheckedQuantity(newCheckedQty);
+            deckCardEntity.setChecked(newQuantity > 0 && newCheckedQty >= newQuantity);
             deckCardRepository.save(deckCardEntity);
-            if (Boolean.TRUE.equals(deckCardEntity.getChecked()) && !Boolean.TRUE.equals(deckCardEntity.getProxy())) {
+            if (!Boolean.TRUE.equals(deckCardEntity.getProxy()) && newCheckedQty != oldCheckedQty) {
                 var collection = getOrCreateCollection(deckEntity.getUserEntity(), deckCardEntity.getCard());
-                adjustAssignment(collection.getId(), deckEntity.getId(), newQuantity - oldQuantity);
+                adjustAssignment(collection.getId(), deckEntity.getId(), newCheckedQty - oldCheckedQty);
             }
         } catch (Exception ex) {
             log.warn("Failed to update card quantity for card {} in deck {}", cardId, deckId, ex);
@@ -296,17 +300,21 @@ public class DeckService {
             deckCardId.setLocation(DeckZone.fromString(zone).name().toLowerCase());
             DeckCardEntity deckCardEntity = deckCardRepository.findById(deckCardId)
                     .orElseThrow(() -> new RuntimeException(String.format("Card with id %s not found in deck with id %s", cardId, deckId)));
+            int oldCheckedQty = effectiveCheckedQuantity(deckCardEntity);
+            int newCheckedQty = Boolean.TRUE.equals(checked) ? deckCardEntity.getQuantity() : 0;
             deckCardEntity.setChecked(checked);
+            deckCardEntity.setCheckedQuantity(newCheckedQty);
             deckCardRepository.save(deckCardEntity);
             var collection = getOrCreateCollection(deckEntity.getUserEntity(), deckCardEntity.getCard());
-            if (checked && !deckCardEntity.getProxy()) {
-                if (collection.getQuantity() < deckCardEntity.getQuantity()) {
-                    collection.setQuantity(deckCardEntity.getQuantity());
+            if (!Boolean.TRUE.equals(deckCardEntity.getProxy())) {
+                if (newCheckedQty > collection.getQuantity()) {
+                    collection.setQuantity(newCheckedQty);
                     userCardCollectionRepository.save(collection);
                 }
-                adjustAssignment(collection.getId(), deckId, deckCardEntity.getQuantity());
-            } else if (!deckCardEntity.getProxy()) {
-                adjustAssignment(collection.getId(), deckId, -deckCardEntity.getQuantity());
+                int delta = newCheckedQty - oldCheckedQty;
+                if (delta != 0) {
+                    adjustAssignment(collection.getId(), deckId, delta);
+                }
             }
 
         } catch (Exception ex) {
@@ -314,6 +322,48 @@ public class DeckService {
             return false;
         }
         return true;
+    }
+
+    @Transactional
+    public boolean updateDeckCardCheckedQuantity(UUID deckId, UUID cardId, String zone, Integer checkedQuantity) {
+        try {
+            if (checkedQuantity == null || checkedQuantity < 0) {
+                return false;
+            }
+            DeckEntity deckEntity = deckRepository.findById(deckId)
+                    .orElseThrow(() -> new RuntimeException(String.format(DECK_WITH_ID_NOT_FOUND, deckId)));
+            cardRepository.findById(cardId)
+                    .orElseThrow(() -> new RuntimeException(String.format(CARD_WITH_ID_NOT_FOUND, cardId)));
+            DeckCardId deckCardId = new DeckCardId();
+            deckCardId.setDeckId(deckId);
+            deckCardId.setCardId(cardId);
+            deckCardId.setLocation(DeckZone.fromString(zone).name().toLowerCase());
+            DeckCardEntity deckCardEntity = deckCardRepository.findById(deckCardId)
+                    .orElseThrow(() -> new RuntimeException(String.format("Card with id %s not found in deck with id %s", cardId, deckId)));
+
+            int totalQty = deckCardEntity.getQuantity() == null ? 0 : deckCardEntity.getQuantity();
+            int oldCheckedQty = effectiveCheckedQuantity(deckCardEntity);
+            int newCheckedQty = Math.min(checkedQuantity, totalQty);
+            deckCardEntity.setCheckedQuantity(newCheckedQty);
+            deckCardEntity.setChecked(totalQty > 0 && newCheckedQty >= totalQty);
+            deckCardRepository.save(deckCardEntity);
+
+            if (!Boolean.TRUE.equals(deckCardEntity.getProxy())) {
+                var collection = getOrCreateCollection(deckEntity.getUserEntity(), deckCardEntity.getCard());
+                if (newCheckedQty > collection.getQuantity()) {
+                    collection.setQuantity(newCheckedQty);
+                    userCardCollectionRepository.save(collection);
+                }
+                int delta = newCheckedQty - oldCheckedQty;
+                if (delta != 0) {
+                    adjustAssignment(collection.getId(), deckId, delta);
+                }
+            }
+            return true;
+        } catch (Exception ex) {
+            log.warn("Failed to update checked quantity for card {} in deck {}", cardId, deckId, ex);
+            return false;
+        }
     }
 
     @Transactional
@@ -470,56 +520,96 @@ public class DeckService {
 
     @Transactional
     public boolean updateDeckCardCheckedAny(UUID deckId, UUID cardId, String zone, Integer quantity) {
+        if (quantity == null || quantity < 1) {
+            return false;
+        }
         // 1. Load clicked printing
         CardEntity clicked = cardRepository.findById(cardId).orElseThrow(() -> new IllegalArgumentException("Card not found"));
         String oracleId = clicked.getOracleId();
-        String clickedSet = clicked.getSetCode();
         // 2. Load all deck entries for this oracle_id
         List<DeckCardEntity> entries = deckCardRepository.findAllByDeckIdAndOracleId(deckId, oracleId);
+        if (entries.isEmpty()) {
+            return false;
+        }
         DeckEntity deck = entries.getFirst().getDeckEntity();
 
-        // 3. Check if any entry already uses this printing's set
-        DeckCardEntity sameSetEntry = entries.stream()
-                .filter(e -> {
-                    CardEntity c = cardRepository.findById(e.getCard().getId()).orElse(null);
-                    return c != null && clickedSet.equals(c.getSetCode());
-                })
+        // 3. Check if the exact clicked printing already exists in the deck
+        DeckCardEntity exactEntry = entries.stream()
+                .filter(e -> clicked.getId().equals(e.getCard().getId()))
+                .filter(e -> zone == null || zone.isBlank() || zone.equalsIgnoreCase(e.getId().getLocation()))
                 .findFirst()
-                .orElse(null);
+                .orElseGet(() -> entries.stream()
+                        .filter(e -> clicked.getId().equals(e.getCard().getId()))
+                        .findFirst()
+                        .orElse(null));
 
-        if (sameSetEntry != null) {
-            // 4. Same set → update quantity
-            sameSetEntry.setChecked(true);
-            deckCardRepository.save(sameSetEntry);
-            return true;
-        }
-        // 5. Different set → split entries
-        DeckCardEntity existing = entries.stream().findFirst().orElse(null);
-        if (existing != null) {
-            int existingQty = existing.getQuantity();
-            if (existingQty > quantity) {
-                // Reduce existing entry
-                existing.setQuantity(existingQty - quantity);
-                deckCardRepository.save(existing);
-            } else {
-                // Remove existing entry entirely
-                deckCardRepository.deleteByPrimaryKey(existing.getId().getDeckId(), existing.getId().getCardId(), existing.getId().getLocation());
+        if (exactEntry != null) {
+            int uncheckedOnExact = exactEntry.getQuantity() - effectiveCheckedQuantity(exactEntry);
+            if (uncheckedOnExact > 0) {
+                int addChecked = Math.min(quantity, uncheckedOnExact);
+                int updatedChecked = effectiveCheckedQuantity(exactEntry) + addChecked;
+                exactEntry.setCheckedQuantity(updatedChecked);
+                exactEntry.setChecked(updatedChecked >= exactEntry.getQuantity());
+                deckCardRepository.save(exactEntry);
+                return true;
             }
         }
 
-        // 6. Create new entry for clicked printing
+        // 4. Find another entry for this oracle_id that still has unchecked copies
+        DeckCardEntity source = entries.stream()
+                .filter(e -> e.getQuantity() - effectiveCheckedQuantity(e) > 0)
+                .findFirst()
+                .orElse(null);
+
+        if (source == null) {
+            return false;
+        }
+
+        int sourceUnchecked = source.getQuantity() - effectiveCheckedQuantity(source);
+        int moveQty = Math.min(quantity, sourceUnchecked);
+        String effectiveZone = (zone == null || zone.isBlank()) ? source.getId().getLocation() : zone;
+
+        int newSourceQty = source.getQuantity() - moveQty;
+        if (newSourceQty <= 0) {
+            deckCardRepository.deleteByPrimaryKey(source.getId().getDeckId(), source.getId().getCardId(), source.getId().getLocation());
+        } else {
+            source.setQuantity(newSourceQty);
+            int sourceChecked = Math.min(effectiveCheckedQuantity(source), newSourceQty);
+            source.setCheckedQuantity(sourceChecked);
+            source.setChecked(sourceChecked >= newSourceQty);
+            deckCardRepository.save(source);
+        }
+
+        if (exactEntry != null) {
+            exactEntry.setQuantity(exactEntry.getQuantity() + moveQty);
+            int updatedChecked = effectiveCheckedQuantity(exactEntry) + moveQty;
+            exactEntry.setCheckedQuantity(updatedChecked);
+            exactEntry.setChecked(updatedChecked >= exactEntry.getQuantity());
+            deckCardRepository.save(exactEntry);
+            return true;
+        }
+
         DeckCardEntity newEntry = new DeckCardEntity();
         DeckCardId deckCardId = new DeckCardId();
         deckCardId.setCardId(clicked.getId());
         deckCardId.setDeckId(deck.getId());
-        deckCardId.setLocation(zone);
+        deckCardId.setLocation(effectiveZone);
         newEntry.setId(deckCardId);
         newEntry.setDeckEntity(deck);
         newEntry.setCard(clicked);
-        newEntry.setQuantity(quantity);
+        newEntry.setQuantity(moveQty);
+        newEntry.setCheckedQuantity(moveQty);
         newEntry.setChecked(true);
         deckCardRepository.save(newEntry);
         return true;
+    }
+
+    private static int effectiveCheckedQuantity(DeckCardEntity entity) {
+        int qty = entity.getQuantity() == null ? 0 : entity.getQuantity();
+        if (entity.getCheckedQuantity() != null && entity.getCheckedQuantity() > 0) {
+            return Math.min(entity.getCheckedQuantity(), qty);
+        }
+        return Boolean.TRUE.equals(entity.getChecked()) ? qty : 0;
     }
 
     public List<UserLandGroupReportDto> getLandAuditForUser(Long userId) {

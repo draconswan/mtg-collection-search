@@ -21,6 +21,7 @@ const TriStateCheckbox = (() => {
     function setState(cb, checked, proxy) {
         const row = cb.closest(".card-row");
         const proxyInput = row?.querySelector(".proxy-hidden");
+        const checkedQtyInput = row?.querySelector(".checked-qty-hidden");
         const visual = cb.nextElementSibling;
 
         cb.dataset.checked = checked;
@@ -29,6 +30,13 @@ const TriStateCheckbox = (() => {
 
         if (proxyInput) {
             proxyInput.value = proxy;
+        }
+        if (row && checkedQtyInput) {
+            const totalQty = parseInt(row.dataset.quantity || "0", 10) || 0;
+            const newCheckedQty = checked === "true" ? totalQty : 0;
+            checkedQtyInput.value = newCheckedQty;
+            row.dataset.checkedQuantity = newCheckedQty;
+            row.querySelector(".partial-checked-badge")?.remove();
         }
 
         updateVisual(cb, visual);

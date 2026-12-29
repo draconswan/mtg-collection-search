@@ -36,8 +36,13 @@ public class DeckMapper {
             List<Card> domainCards = entity.getCards().stream()
                     .map(dc -> {
                         Card card = CardMapper.toDomain(dc.getCard());
-                        card.setQuantity(dc.getQuantity());
-                        card.setChecked(dc.getChecked());
+                        int qty = dc.getQuantity() == null ? 0 : dc.getQuantity();
+                        int checkedQty = dc.getCheckedQuantity() == null
+                                ? (Boolean.TRUE.equals(dc.getChecked()) ? qty : 0)
+                                : Math.max(0, Math.min(dc.getCheckedQuantity(), qty));
+                        card.setQuantity(qty);
+                        card.setChecked(Boolean.TRUE.equals(dc.getChecked()) || (qty > 0 && checkedQty >= qty));
+                        card.setCheckedQuantity(checkedQty);
                         card.setProxy(dc.getProxy());
                         card.setLocation(dc.getId().getLocation());
                         return card;
@@ -83,12 +88,16 @@ public class DeckMapper {
                             copy.setId(c.getId());
                             copy.setQuantity(c.getQuantity());
                             copy.setChecked(c.isChecked());
+                            copy.setCheckedQuantity(resolveCheckedQuantity(c));
                             copy.setProxy(c.isProxy());
                             copy.setLocation(normalizeZone(c.getLocation()));
                             return copy;
                         },
                         (a, b) -> {
                             a.setQuantity(a.getQuantity() + b.getQuantity());
+                            int combinedChecked = resolveCheckedQuantity(a) + resolveCheckedQuantity(b);
+                            a.setCheckedQuantity(Math.min(combinedChecked, a.getQuantity()));
+                            a.setChecked(a.getQuantity() > 0 && a.getCheckedQuantity() >= a.getQuantity());
                             return a;
                         }
                 ));
@@ -108,8 +117,10 @@ public class DeckMapper {
                     .findFirst()
                     .ifPresentOrElse(
                             e -> {
+                                int checkedQty = Math.max(0, Math.min(resolveCheckedQuantity(card), card.getQuantity()));
                                 e.setQuantity(card.getQuantity());
-                                e.setChecked(card.isChecked());
+                                e.setCheckedQuantity(checkedQty);
+                                e.setChecked(card.getQuantity() > 0 && checkedQty >= card.getQuantity());
                                 e.setProxy(card.isProxy());
                             },
                             () -> {
@@ -123,14 +134,23 @@ public class DeckMapper {
                                 id.setLocation(location);
                                 newCard.setId(id);
 
+                                int checkedQty = Math.max(0, Math.min(resolveCheckedQuantity(card), card.getQuantity()));
                                 newCard.setQuantity(card.getQuantity());
-                                newCard.setChecked(card.isChecked());
+                                newCard.setCheckedQuantity(checkedQty);
+                                newCard.setChecked(card.getQuantity() > 0 && checkedQty >= card.getQuantity());
                                 newCard.setProxy(card.isProxy());
 
                                 entity.getCards().add(newCard);
                             }
                     );
         }
+    }
+
+    private static int resolveCheckedQuantity(Card card) {
+        if (card.getCheckedQuantity() != null && card.getCheckedQuantity() > 0) {
+            return card.getCheckedQuantity();
+        }
+        return card.isChecked() ? (card.getQuantity() == null ? 0 : card.getQuantity()) : 0;
     }
 
     private static String normalizeZone(String location) {

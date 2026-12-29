@@ -90,6 +90,7 @@ public class DeckManagementController {
             Card prev = existingByKey.get(cardZoneKey(incoming));
             if (prev != null) {
                 incoming.setChecked(prev.isChecked());
+                incoming.setCheckedQuantity(prev.getCheckedQuantity());
                 incoming.setProxy(prev.isProxy());
             }
         }

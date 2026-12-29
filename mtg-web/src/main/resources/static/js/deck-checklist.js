@@ -46,10 +46,16 @@ const DeckChecklist = (() => {
             .filter(cb => cb.dataset.checked !== "true")
             .map(cb => {
                 const row = cb.closest('.card-row');
-                const qty = parseInt(row.dataset.quantity, 10);
+                const qty = parseInt(row.dataset.quantity, 10) || 0;
+                const checkedQty = parseInt(row.dataset.checkedQuantity || "0", 10) || 0;
+                const remaining = Math.max(0, qty - checkedQty);
+                if (remaining <= 0) {
+                    return null;
+                }
                 const name = row.querySelector('.card-link').textContent;
-                return `${qty} ${name}`;
+                return `${remaining} ${name}`;
             })
+            .filter(Boolean);
 
         if (unchecked.length === 0) {
             alert("There are no unchecked cards to send.");
