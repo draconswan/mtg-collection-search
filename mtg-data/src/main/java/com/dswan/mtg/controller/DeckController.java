@@ -1,8 +1,16 @@
 package com.dswan.mtg.controller;
 
 import com.dswan.mtg.domain.cards.Deck;
+import com.dswan.mtg.domain.entity.UserLandGroupReportDto;
+import com.dswan.mtg.domain.entity.UserProxyReportDto;
+import com.dswan.mtg.domain.model.DeckStateForm;
+import com.dswan.mtg.dto.DeckSummaryView;
+import com.dswan.mtg.dto.MissingCardsPageResponse;
+import com.dswan.mtg.dto.UncheckedCardView;
 import com.dswan.mtg.dto.UserDetailsDto;
+import com.dswan.mtg.service.DeckBuilderService;
 import com.dswan.mtg.service.DeckService;
+import com.dswan.mtg.service.UncheckedCardService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,14 +19,20 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 @RestController
 @RequestMapping("/api/v1/decks")
 @RequiredArgsConstructor
 public class DeckController {
 
+    private static final int MAX_SETS_PER_PAGE = 100;
+
     private final DeckService deckService;
+    private final DeckBuilderService deckBuilderService;
+    private final UncheckedCardService uncheckedCardService;
 
     @GetMapping
     public ResponseEntity<List<Deck>> getDecksForUser(@RequestParam(required = false) Long userId,
@@ -29,6 +43,40 @@ public class DeckController {
         }
         List<Deck> decks = deckService.getDecksForUser(authenticatedUserId);
         return ResponseEntity.ok(decks);
+    }
+
+    @GetMapping("/summaries")
+    public ResponseEntity<List<DeckSummaryView>> getDeckSummaries(@AuthenticationPrincipal UserDetailsDto details) {
+        Long authenticatedUserId = details.getUser().getId();
+        return ResponseEntity.ok(deckService.getDecksSummaryForUser(authenticatedUserId));
+    }
+
+    @GetMapping("/audits/lands")
+    public ResponseEntity<List<UserLandGroupReportDto>> getLandAudit(@AuthenticationPrincipal UserDetailsDto details) {
+        Long authenticatedUserId = details.getUser().getId();
+        return ResponseEntity.ok(deckService.getLandAuditForUser(authenticatedUserId));
+    }
+
+    @GetMapping("/audits/proxies")
+    public ResponseEntity<List<UserProxyReportDto>> getProxyAudit(@AuthenticationPrincipal UserDetailsDto details) {
+        Long authenticatedUserId = details.getUser().getId();
+        return ResponseEntity.ok(deckService.getProxyAuditForUser(authenticatedUserId));
+    }
+
+    @GetMapping("/missing")
+    public ResponseEntity<MissingCardsPageResponse> getMissingCards(
+            @RequestParam(required = false) List<String> type,
+            @RequestParam(required = false) List<UUID> deckIds,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int numSets,
+            @AuthenticationPrincipal UserDetailsDto details) {
+        Long authenticatedUserId = details.getUser().getId();
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(numSets, 1), MAX_SETS_PER_PAGE);
+        AtomicReference<Integer> pagesRef = new AtomicReference<>(0);
+        Map<String, List<UncheckedCardView>> grouped = uncheckedCardService.getUncheckedCardsGroupedBySet(
+                authenticatedUserId, type, deckIds, safePage, safeSize, pagesRef);
+        return ResponseEntity.ok(new MissingCardsPageResponse(grouped, pagesRef.get()));
     }
 
     @PostMapping
@@ -47,6 +95,23 @@ public class DeckController {
         return ResponseEntity
                 .created(URI.create("/api/v1/decks/" + created.getId()))
                 .body(created);
+    }
+
+    @PostMapping("/from-form")
+    public ResponseEntity<Deck> saveDeckFromForm(@RequestBody DeckStateForm form,
+                                                 @AuthenticationPrincipal UserDetailsDto details) {
+        if (form.getDeckId() != null && !form.getDeckId().isBlank()) {
+            UUID deckUuid = parseUuidOrNull(form.getDeckId());
+            if (deckUuid != null && deckService.deckExists(deckUuid)
+                    && !isOwnedByCurrentUser(deckUuid, details)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+        }
+        Deck deck = deckBuilderService.buildDeck(form);
+        Deck saved = deckService.saveDeck(deck);
+        return ResponseEntity
+                .created(URI.create("/api/v1/decks/" + saved.getId()))
+                .body(saved);
     }
 
     @GetMapping("/{deckId}")

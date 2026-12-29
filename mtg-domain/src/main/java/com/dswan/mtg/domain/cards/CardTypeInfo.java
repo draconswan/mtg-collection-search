@@ -24,7 +24,13 @@ public class CardTypeInfo {
             return new CardTypeInfo(null, List.of(), List.of());
         }
 
-        String[] parts = typeLine.split("—"); // em dash
+        // For double-faced/split cards ("Front // Back"), parse only the front face
+        String frontFace = typeLine.split("//", 2)[0].trim();
+        if (frontFace.isEmpty()) {
+            return new CardTypeInfo(null, List.of(), List.of());
+        }
+
+        String[] parts = frontFace.split("—"); // em dash
         String left = parts[0].trim(); // e.g. "Legendary Creature"
         String right = parts.length > 1 ? parts[1].trim() : ""; // e.g. "Elf Druid"
 

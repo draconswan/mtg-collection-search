@@ -10,5 +10,5 @@ public record MTGProperties(
         Api api
 ) {
     public record Ingest(List<String> languages) {}
-    public record Api(String refreshEndpoint) {}
+    public record Api(String refreshEndpoint, String baseUrl) {}
 }

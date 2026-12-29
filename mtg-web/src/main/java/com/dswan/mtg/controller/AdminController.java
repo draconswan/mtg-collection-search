@@ -1,9 +1,7 @@
 package com.dswan.mtg.controller;
 
+import com.dswan.mtg.client.UserApiClient;
 import com.dswan.mtg.config.MTGProperties;
-import com.dswan.mtg.entity.UserRole;
-import com.dswan.mtg.repository.UserRepository;
-import com.dswan.mtg.service.CustomUserDetailsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,20 +16,19 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequiredArgsConstructor
 public class AdminController {
 
-    private final UserRepository userRepository;
-    private final CustomUserDetailsService userDetailsService;
+    private final UserApiClient userApiClient;
     private final MTGProperties mtgProperties;
 
     @GetMapping("/users")
     public String userList(Model model) {
-        model.addAttribute("users", userRepository.findAll());
+        model.addAttribute("users", userApiClient.listUsers());
         model.addAttribute("apiRefreshEndpoint", mtgProperties.api().refreshEndpoint());
         return "admin/admin-panel";
     }
 
     @PostMapping("/promote")
     public String promoteUser(@RequestParam String username, RedirectAttributes redirectAttributes) {
-        userDetailsService.updateRole(username, UserRole.ROLE_USER);
+        userApiClient.promoteUser(username);
         redirectAttributes.addFlashAttribute("message", username + " promoted to USER");
         return "redirect:/admin/users";
     }

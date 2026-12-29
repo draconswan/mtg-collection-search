@@ -39,7 +39,10 @@ public class UncheckedCardService {
         totalPagesRef.set(totalPages);
 
         // 4. Slice the sets for this page
-        int from = page * size;
+        int from = Math.max(0, page * size);
+        if (from >= totalSets) {
+            return new LinkedHashMap<>();
+        }
         int to = Math.min(from + size, totalSets);
 
         return setCodes.subList(from, to).stream()

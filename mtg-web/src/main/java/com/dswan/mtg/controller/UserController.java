@@ -1,15 +1,13 @@
 package com.dswan.mtg.controller;
 
+import com.dswan.mtg.client.CollectionApiClient;
+import com.dswan.mtg.client.DeckApiClient;
 import com.dswan.mtg.domain.cards.DeckFormats;
-import com.dswan.mtg.domain.entity.*;
+import com.dswan.mtg.domain.entity.UserLandGroupReportDto;
+import com.dswan.mtg.domain.entity.UserProxyReportDto;
 import com.dswan.mtg.dto.DeckSummaryView;
-import com.dswan.mtg.dto.UncheckedCardView;
-import com.dswan.mtg.dto.UserCollectionSummaryProjection;
+import com.dswan.mtg.dto.MissingCardsPageResponse;
 import com.dswan.mtg.dto.UserDetailsDto;
-import com.dswan.mtg.entity.UserEntity;
-import com.dswan.mtg.service.DeckService;
-import com.dswan.mtg.service.UncheckedCardService;
-import com.dswan.mtg.service.UserCollectionService;
 import com.dswan.mtg.util.DeckColorComparator;
 import com.dswan.mtg.util.DeckTypeComparator;
 import lombok.AllArgsConstructor;
@@ -18,16 +16,15 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.List;
+import java.util.UUID;
 
 @Controller
 @AllArgsConstructor
 @RequestMapping("/user")
 public class UserController {
-    private final DeckService deckService;
-    private final UserCollectionService userCollectionService;
-    private final UncheckedCardService uncheckedCardService;
+    private final DeckApiClient deckApiClient;
+    private final CollectionApiClient collectionApiClient;
 
     @GetMapping("/login")
     public String loginPage(Model model) {
@@ -42,10 +39,9 @@ public class UserController {
     }
 
     @GetMapping("/decks")
-    public String decks(@AuthenticationPrincipal UserDetailsDto details, Model model) {
-        UserEntity userEntity = details.getUser();
-        List<DeckSummaryView> decks = deckService.getDecksSummaryForUser(userEntity.getId());
-        decks = decks.stream().map(d -> new DeckSummaryView(
+    public String decks(Model model) {
+        List<DeckSummaryView> decks = deckApiClient.getDeckSummaries().stream()
+                .map(d -> new DeckSummaryView(
                         d.id(),
                         d.name(),
                         d.type(),
@@ -67,28 +63,25 @@ public class UserController {
 
     @GetMapping("/collection")
     public String collection(@AuthenticationPrincipal UserDetailsDto details, Model model) {
-        UserEntity userEntity = details.getUser();
-        var collectionOverview = userCollectionService.getUserCollectionOverview(userEntity.getId());
+        var collectionOverview = collectionApiClient.getOverview();
         model.addAttribute("overview", collectionOverview);
-        model.addAttribute("userId", userEntity.getId());
-        model.addAttribute("pageTitle", userEntity.getUsername() + "'s Collection");
+        model.addAttribute("userId", details.getUser().getId());
+        model.addAttribute("pageTitle", details.getUsername() + "'s Collection");
         model.addAttribute("deckFormats", DeckFormats.FORMATS);
         return "user/collection";
     }
 
     @GetMapping("/decks/land-audit")
-    public String landAudit(@AuthenticationPrincipal UserDetailsDto details, Model model) {
-        UserEntity userEntity = details.getUser();
-        List<UserLandGroupReportDto> audit = deckService.getLandAuditForUser(userEntity.getId());
+    public String landAudit(Model model) {
+        List<UserLandGroupReportDto> audit = deckApiClient.getLandAudit();
         model.addAttribute("landAudit", audit);
         model.addAttribute("pageTitle", "User Land Audit Report");
         return "decks/land-audit";
     }
 
     @GetMapping("/decks/proxy-audit")
-    public String proxyAudit(@AuthenticationPrincipal UserDetailsDto details, Model model) {
-        UserEntity userEntity = details.getUser();
-        List<UserProxyReportDto> audit = deckService.getProxyAuditForUser(userEntity.getId());
+    public String proxyAudit(Model model) {
+        List<UserProxyReportDto> audit = deckApiClient.getProxyAudit();
         Long proxyCount = audit.stream().mapToLong(UserProxyReportDto::totalCount).sum();
         model.addAttribute("proxyAudit", audit);
         model.addAttribute("pageTitle", "User Proxy Audit Report");
@@ -97,21 +90,18 @@ public class UserController {
     }
 
     @GetMapping("/decks/all-missing")
-    public String allMissingCards(@AuthenticationPrincipal UserDetailsDto details,
-                                  @RequestParam(required = false) List<String> type,
+    public String allMissingCards(@RequestParam(required = false) List<String> type,
                                   @RequestParam(required = false) List<UUID> deckIds,
                                   @RequestParam(defaultValue = "0") Integer page,
                                   @RequestParam(defaultValue = "10") Integer numSets,
                                   Model model) {
-        Long userId = details.getUser().getId();
-        AtomicReference<Integer> pagesRef = new AtomicReference<>();
-        Map<String, List<UncheckedCardView>> missingGroupedBySet = uncheckedCardService.getUncheckedCardsGroupedBySet(userId, type, deckIds, page, numSets, pagesRef);
-        model.addAttribute("groupedBySet", missingGroupedBySet);
+        MissingCardsPageResponse response = deckApiClient.getMissingCards(type, deckIds, page, numSets);
+        model.addAttribute("groupedBySet", response.groupedBySet());
         model.addAttribute("page", page);
         model.addAttribute("numSets", numSets);
         model.addAttribute("types", type);
         model.addAttribute("deckIds", deckIds);
-        model.addAttribute("totalPages", pagesRef.get());
+        model.addAttribute("totalPages", response.totalPages());
         return "decks/all-missing-checklist";
     }
 }

@@ -12,7 +12,7 @@ import com.dswan.mtg.dto.CmcGroupDTO;
 import com.dswan.mtg.dto.ColorGroupDTO;
 import com.dswan.mtg.dto.RarityGroupDTO;
 import com.dswan.mtg.model.DeckViewModel;
-import com.dswan.mtg.repository.CardRepository;
+import com.dswan.mtg.client.CardApiClient;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -27,8 +27,8 @@ import static org.mockito.Mockito.*;
 
 class CardProcessingServiceTest {
 
-    private final CardRepository repo = mock(CardRepository.class);
-    private final CardProcessingService service = new CardProcessingService(repo);
+    private final CardApiClient cardApiClient = mock(CardApiClient.class);
+    private final CardProcessingService service = new CardProcessingService(cardApiClient);
 
     // ------------------------------------------------------------
     // Helpers
@@ -181,16 +181,16 @@ class CardProcessingServiceTest {
 
     @Test
     void findAllPrintings_mapsEntitiesToDomain() {
-        CardEntity e1 = entity();
-        CardEntity e2 = entity();
+        Card c1 = CardMapper.toDomain(entity());
+        Card c2 = CardMapper.toDomain(entity());
 
-        when(repo.findAllPrintingsForCardName("sol ring"))
-                .thenReturn(List.of(e1, e2));
+        when(cardApiClient.findAllPrintingsForName("sol ring"))
+                .thenReturn(List.of(c1, c2));
 
         var result = service.findAllPrintings("sol ring");
 
         assertThat(result)
-                .containsExactly(CardMapper.toDomain(e1), CardMapper.toDomain(e2));
+                .containsExactly(c1, c2);
     }
 
     // ------------------------------------------------------------
@@ -199,18 +199,16 @@ class CardProcessingServiceTest {
 
     @Test
     void findAllPrintingsForNames_flattensResults() {
-        CardEntity e1 = entity();
-        CardEntity e2 = entity();
+        Card c1 = CardMapper.toDomain(entity());
+        Card c2 = CardMapper.toDomain(entity());
 
-        when(repo.findAllPrintingsForCardName("sol ring"))
-                .thenReturn(List.of(e1));
-        when(repo.findAllPrintingsForCardName("lightning bolt"))
-                .thenReturn(List.of(e2));
+        when(cardApiClient.findAllPrintingsForNames(List.of("sol ring", "lightning bolt")))
+                .thenReturn(List.of(c1, c2));
 
         var result = service.findAllPrintingsForNames(List.of("sol ring", "lightning bolt"));
 
         assertThat(result)
-                .containsExactly(CardMapper.toDomain(e1), CardMapper.toDomain(e2));
+                .containsExactly(c1, c2);
     }
 
     // ------------------------------------------------------------
@@ -485,11 +483,11 @@ class CardProcessingServiceTest {
         boltEntity.setCollectorNumber("150");
         boltEntity.setTypeLine("Instant");
 
-        when(repo.findAllPrintingsForCardName("sol ring"))
-                .thenReturn(List.of(solEntity));
+        when(cardApiClient.findAllPrintingsForName("sol ring"))
+                .thenReturn(List.of(CardMapper.toDomain(solEntity)));
 
-        when(repo.findAllPrintingsForCardName("lightning bolt"))
-                .thenReturn(List.of(boltEntity));
+        when(cardApiClient.findAllPrintingsForName("lightning bolt"))
+                .thenReturn(List.of(CardMapper.toDomain(boltEntity)));
 
         DeckViewModel result = service.buildDecklist(input);
 
@@ -511,7 +509,7 @@ class CardProcessingServiceTest {
     void buildDecklist_recordsMissingCards() {
         String input = "1 Missing Card";
 
-        when(repo.findAllPrintingsForCardName("missing card"))
+        when(cardApiClient.findAllPrintingsForName("missing card"))
                 .thenReturn(List.of());
 
         DeckViewModel result = service.buildDecklist(input);
@@ -542,8 +540,8 @@ class CardProcessingServiceTest {
         e.setCollectorNumber("123");
         e.setTypeLine("Artifact");
 
-        when(repo.findAllPrintingsForCardName("sol ring"))
-                .thenReturn(List.of(e));
+        when(cardApiClient.findAllPrintingsForName("sol ring"))
+                .thenReturn(List.of(CardMapper.toDomain(e)));
 
         DeckViewModel result = service.buildDecklist("1 Sol Ring");
 
@@ -610,8 +608,9 @@ class CardProcessingServiceTest {
         bolt.setTypeLine("Instant");
         bolt.setLang("en");
 
-        when(repo.findAllPrintingsForCardName("lightning bolt")).thenReturn(List.of(bolt));
-        when(repo.findAllPrintingsForCardName("unknown card")).thenReturn(List.of());
+        when(cardApiClient.findAllPrintingsForName("lightning bolt"))
+                .thenAnswer(inv -> List.of(CardMapper.toDomain(bolt)));
+        when(cardApiClient.findAllPrintingsForName("unknown card")).thenReturn(List.of());
 
         String input = """
                 Mainboard:

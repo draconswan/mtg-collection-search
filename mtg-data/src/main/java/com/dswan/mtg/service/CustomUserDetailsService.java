@@ -1,5 +1,6 @@
 package com.dswan.mtg.service;
 
+import com.dswan.mtg.domain.entity.UserSummaryDto;
 import com.dswan.mtg.dto.UserDetailsDto;
 import com.dswan.mtg.entity.Role;
 import com.dswan.mtg.entity.UserEntity;
@@ -13,6 +14,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -48,6 +50,17 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .orElseGet(() -> roleRepository.save(new Role(roleEnum.toString())));
         userEntity.getRoles().add(role);
         userRepository.save(userEntity);
+    }
+
+    public List<UserSummaryDto> getAllUserSummaries() {
+        return userRepository.findAll().stream()
+                .map(user -> new UserSummaryDto(
+                        user.getId(),
+                        user.getUsername(),
+                        user.getEmail(),
+                        user.getRoles().stream().map(Role::getName).sorted().toList()
+                ))
+                .toList();
     }
 
     @Override

@@ -54,12 +54,12 @@
                     <td th:text="${userEntity.email}"></td>
                     <td>
                         <ul class="list-unstyled mb-0">
-                            <li th:each="role : ${userEntity.roles}" th:text="${role.name}"></li>
+                            <li th:each="role : ${userEntity.roles}" th:text="${role}"></li>
                         </ul>
                     </td>
                     <td>
                         <form th:action="@{/admin/promote}" method="post"
-                              th:if="${!#lists.contains(userEntity.roles.?[name == 'ROLE_USER'], true)}">
+                              th:if="${!userEntity.roles.contains('ROLE_USER')}">
                             <input type="hidden" name="username" th:value="${userEntity.username}"/>
                             <button type="submit" class="btn btn-sm btn-primary">Promote to USER</button>
                         </form>

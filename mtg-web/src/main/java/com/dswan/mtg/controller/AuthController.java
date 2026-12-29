@@ -1,10 +1,11 @@
 package com.dswan.mtg.controller;
 
+import com.dswan.mtg.client.UserApiClient;
 import com.dswan.mtg.domain.entity.AuthRequestDto;
-import com.dswan.mtg.service.CustomUserDetailsService;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.regex.Pattern;
@@ -16,7 +17,7 @@ public class AuthController {
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9._-]{3,32}$");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
-    private final CustomUserDetailsService userDetailsService;
+    private final UserApiClient userApiClient;
 
     @PostMapping("/register")
     public String register(@ModelAttribute AuthRequestDto request, RedirectAttributes redirectAttributes) {
@@ -38,9 +39,14 @@ public class AuthController {
             return "redirect:/user/register";
         }
 
+        AuthRequestDto normalized = new AuthRequestDto();
+        normalized.setEmail(email);
+        normalized.setUsername(username);
+        normalized.setPassword(password);
+
         try {
-            userDetailsService.register(email, username, password);
-        } catch (IllegalArgumentException ex) {
+            userApiClient.register(normalized);
+        } catch (HttpClientErrorException.BadRequest ex) {
             redirectAttributes.addFlashAttribute("error", "Unable to create account with those details.");
             return "redirect:/user/register";
         }

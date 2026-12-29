@@ -1,12 +1,11 @@
 package com.dswan.mtg.service;
 
+import com.dswan.mtg.client.CardApiClient;
 import com.dswan.mtg.domain.ParsedCardLine;
 import com.dswan.mtg.domain.cards.Card;
 import com.dswan.mtg.domain.cards.CardEntry;
 import com.dswan.mtg.domain.cards.Deck;
 import com.dswan.mtg.domain.cards.DeckZone;
-import com.dswan.mtg.entity.CardEntity;
-import com.dswan.mtg.mapper.CardMapper;
 import com.dswan.mtg.domain.user.CollectionSortType;
 import com.dswan.mtg.dto.CardSetDTO;
 import com.dswan.mtg.dto.CmcGroupDTO;
@@ -14,7 +13,6 @@ import com.dswan.mtg.dto.ColorGroupDTO;
 import com.dswan.mtg.dto.RarityGroupDTO;
 import com.dswan.mtg.model.DeckViewModel;
 import com.dswan.mtg.model.ZonePrefix;
-import com.dswan.mtg.repository.CardRepository;
 import com.dswan.mtg.util.CardColorComparator;
 import com.dswan.mtg.util.CardNameNormalizer;
 import lombok.extern.slf4j.Slf4j;
@@ -35,29 +33,24 @@ public class CardProcessingService {
 
     public static final List<String> SET_TYPE_FILTER = List.of("memorabilia");
 
-    private final CardRepository cardRepository;
+    private final CardApiClient cardApiClient;
 
-    public CardProcessingService(CardRepository cardRepository) {
-        this.cardRepository = cardRepository;
+    public CardProcessingService(CardApiClient cardApiClient) {
+        this.cardApiClient = cardApiClient;
     }
 
     /**
      * Fetch all printings for a given card name.
      */
     public List<Card> findAllPrintings(String normalizedName) {
-        List<CardEntity> allPrintingsForCardName = cardRepository.findAllPrintingsForCardName(normalizedName);
-        return allPrintingsForCardName.stream().map(CardMapper::toDomain).toList();
+        return cardApiClient.findAllPrintingsForName(normalizedName);
     }
 
     /**
      * Fetch all printings for a list of card names.
      */
     public List<Card> findAllPrintingsForNames(List<String> names) {
-        return names.stream()
-                .map(cardRepository::findAllPrintingsForCardName)
-                .flatMap(List::stream)
-                .map(CardMapper::toDomain)
-                .toList();
+        return cardApiClient.findAllPrintingsForNames(names);
     }
 
     public List<ParsedCardLine> parseLines(String rawInput) {

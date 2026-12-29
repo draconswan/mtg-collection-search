@@ -26,6 +26,27 @@ public class CardService {
         return findCards(cardName, null, null);
     }
 
+    public List<Card> findAllPrintingsForName(String name) {
+        if (name == null || name.isBlank()) {
+            return List.of();
+        }
+        return cardRepository.findAllPrintingsForCardName(name).stream()
+                .map(CardMapper::toDomain)
+                .toList();
+    }
+
+    public List<Card> findAllPrintingsForNames(List<String> names) {
+        if (names == null || names.isEmpty()) {
+            return List.of();
+        }
+        return names.stream()
+                .filter(name -> name != null && !name.isBlank())
+                .map(cardRepository::findAllPrintingsForCardName)
+                .flatMap(List::stream)
+                .map(CardMapper::toDomain)
+                .toList();
+    }
+
     public List<Card> findCards(String cardName, String format, String allowedColors) {
         if (cardName == null || cardName.isBlank()) {
             return List.of();

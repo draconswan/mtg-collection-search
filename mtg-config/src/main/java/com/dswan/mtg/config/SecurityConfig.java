@@ -25,6 +25,8 @@ public class SecurityConfig {
                         .requestMatchers("/ws-refresh", "/ws-refresh/**").hasRole("ADMIN")
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/user/login**", "/user/register**").permitAll()
+                        .requestMatchers("/api/v1/users/register").permitAll()
+                        .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/search/**").hasRole("USER")
                         .requestMatchers("/user/**").hasRole("USER")

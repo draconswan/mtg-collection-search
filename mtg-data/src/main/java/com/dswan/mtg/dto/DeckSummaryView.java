@@ -3,6 +3,8 @@ package com.dswan.mtg.dto;
 import com.dswan.mtg.domain.cards.DeckZone;
 import com.dswan.mtg.domain.model.HasDeckColors;
 import com.dswan.mtg.domain.model.HasDeckType;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 import java.util.Map;
@@ -15,16 +17,18 @@ public record DeckSummaryView(
         Map<DeckZone, Long> zoneCounts,
         Long checkedCount,
         Long proxyCount,
-        String deckColors,
+        @JsonProperty("deckColorsCode") String deckColors,
         String badgeClass
 ) implements HasDeckColors, HasDeckType {
 
     @Override
+    @JsonIgnore
     public List<String> getDeckColors() {
         return deckColors == null ? List.of() : List.of(deckColors.split(""));
     }
 
     @Override
+    @JsonIgnore
     public String getDeckType() {
         return type;
     }
