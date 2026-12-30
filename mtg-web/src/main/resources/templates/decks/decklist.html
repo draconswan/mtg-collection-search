@@ -10,6 +10,7 @@
     <script src="/js/deck-checklist.js" defer></script>
     <script src="/js/triStateCheckbox.js" defer></script>
     <script src="/js/card-preview.js" defer></script>
+    <script src="/js/deck-export.js" defer></script>
     <script src="/js/deck-page.js" defer></script>
 </head>
 <body class="has-footer">
@@ -28,11 +29,19 @@
     </div>
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <h1 class="mb-0">Deck Checklist</h1>
-        <a th:if="${deckView.deckId}"
-           th:href="@{/user/deck/{deckId}/bulk-edit(deckId=${deckView.deckId})}"
-           class="btn btn-outline-primary">
-            <i class="bi bi-pencil-square"></i> Bulk Edit
-        </a>
+        <div class="d-flex gap-2" th:if="${deckView.deckId}">
+            <button type="button"
+                    id="openExportDeckBtn"
+                    class="btn btn-outline-secondary"
+                    th:attr="data-deck-id=${deckView.deckId},
+                             data-deck-name=${deckView.deckName}">
+                <i class="bi bi-box-arrow-up"></i> Export
+            </button>
+            <a th:href="@{/user/deck/{deckId}/bulk-edit(deckId=${deckView.deckId})}"
+               class="btn btn-outline-primary">
+                <i class="bi bi-pencil-square"></i> Bulk Edit
+            </a>
+        </div>
     </div>
     <div class="row mb-3" th:if="${deckView.deckId}"
          id="addCardSection"
@@ -180,6 +189,41 @@
 <th:block th:replace="~{fragments/card-row :: moveCardModal(deckView=${deckView})}"></th:block>
 <th:block th:replace="~{fragments/card-row :: changePrintingModal}"></th:block>
 <th:block th:replace="~{fragments/card-row :: splitOwnedModal}"></th:block>
+<!-- Export Deck Modal -->
+<div class="modal fade" id="exportDeckModal" tabindex="-1" aria-hidden="true" th:if="${deckView.deckId}">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Export Deck</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="exportFormatSelect" class="form-label">Format</label>
+                    <select id="exportFormatSelect" class="form-select">
+                        <option value="bulk">Bulk Edit Format</option>
+                        <option value="moxfield">Moxfield</option>
+                        <option value="plain">Plain Text</option>
+                    </select>
+                </div>
+                <textarea id="exportDeckOutput"
+                          class="form-control font-monospace"
+                          rows="14"
+                          readonly></textarea>
+                <div id="exportDeckError" class="text-danger small mt-2 d-none" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" id="downloadExportBtn" class="btn btn-outline-primary">
+                    <i class="bi bi-download"></i> Download .txt
+                </button>
+                <button type="button" id="copyExportBtn" class="btn btn-primary">
+                    <i class="bi bi-clipboard"></i> Copy to Clipboard
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 <footer class="fixed-bottom bg-light border-top py-2">
     <div class="container d-flex justify-content-between align-items-center">
         <button type="submit" form="saveDeckForm" class="btn btn-success">

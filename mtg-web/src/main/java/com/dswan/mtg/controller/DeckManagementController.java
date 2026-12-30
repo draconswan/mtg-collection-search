@@ -9,6 +9,8 @@ import com.dswan.mtg.model.DeckViewModel;
 import com.dswan.mtg.service.CardProcessingService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -40,6 +42,17 @@ public class DeckManagementController {
         DeckViewModel vm = DeckViewModel.buildDeckViewModel(deck);
         model.addAttribute("deckView", vm);
         return "decks/decklist";
+    }
+
+    @GetMapping(value = "/deck/{deckId}/export", produces = MediaType.TEXT_PLAIN_VALUE)
+    @ResponseBody
+    public ResponseEntity<String> exportDeck(@PathVariable String deckId,
+                                             @RequestParam(defaultValue = "bulk") String format) {
+        Deck deck = fetchDeckOrThrow(deckId);
+        String exported = cardProcessingService.exportDecklist(deck, format);
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_PLAIN)
+                .body(exported);
     }
 
     @GetMapping("/deck/{deckId}/bulk-edit")

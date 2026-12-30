@@ -265,12 +265,25 @@ public class CardProcessingService {
     }
 
     public String exportDecklist(Deck deck) {
+        return exportDecklist(deck, "bulk");
+    }
+
+    public String exportDecklist(Deck deck, String format) {
         if (deck == null || CollectionUtils.isEmpty(deck.getCards())) {
             return "";
         }
+        String normalizedFormat = format == null ? "bulk" : format.trim().toLowerCase(Locale.ROOT);
         Map<DeckZone, List<Card>> byZone = deck.getCards().stream()
                 .collect(Collectors.groupingBy(c -> DeckZone.fromNullableString(c.getLocation())));
 
+        return switch (normalizedFormat) {
+            case "plain" -> exportPlainText(byZone);
+            case "moxfield" -> exportMoxfield(byZone);
+            default -> exportBulkEdit(byZone);
+        };
+    }
+
+    private String exportBulkEdit(Map<DeckZone, List<Card>> byZone) {
         List<String> sections = new ArrayList<>();
         for (DeckZone zone : EXPORT_ZONE_ORDER) {
             List<Card> zoneCards = byZone.get(zone);
@@ -280,15 +293,79 @@ public class CardProcessingService {
             List<String> lines = new ArrayList<>();
             lines.add(formatZoneHeader(zone));
             zoneCards.stream()
-                    .sorted(Comparator
-                            .comparing(Card::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
-                            .thenComparing(Card::getSet, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
-                            .thenComparing(Card::getCollectorNumber, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                    .sorted(exportCardComparator())
                     .map(CardProcessingService::formatExportLine)
                     .forEach(lines::add);
             sections.add(String.join("\n", lines));
         }
         return String.join("\n\n", sections);
+    }
+
+    private String exportMoxfield(Map<DeckZone, List<Card>> byZone) {
+        List<String> sections = new ArrayList<>();
+        List<DeckZone> moxfieldOrder = List.of(
+                DeckZone.MAINBOARD,
+                DeckZone.COMMAND_ZONE,
+                DeckZone.COMPANION_ZONE,
+                DeckZone.SIDEBOARD,
+                DeckZone.MAYBE_ZONE
+        );
+        for (DeckZone zone : moxfieldOrder) {
+            List<Card> zoneCards = byZone.get(zone);
+            if (CollectionUtils.isEmpty(zoneCards)) {
+                continue;
+            }
+            List<String> lines = new ArrayList<>();
+            if (zone != DeckZone.MAINBOARD) {
+                String header = switch (zone) {
+                    case COMMAND_ZONE -> "COMMANDER:";
+                    case COMPANION_ZONE -> "COMPANION:";
+                    case SIDEBOARD -> "SIDEBOARD:";
+                    case MAYBE_ZONE -> "MAYBEBOARD:";
+                    default -> formatZoneHeader(zone);
+                };
+                lines.add(header);
+            }
+            zoneCards.stream()
+                    .sorted(exportCardComparator())
+                    .map(CardProcessingService::formatExportLine)
+                    .forEach(lines::add);
+            sections.add(String.join("\n", lines));
+        }
+        return String.join("\n\n", sections);
+    }
+
+    private String exportPlainText(Map<DeckZone, List<Card>> byZone) {
+        boolean includeHeaders = byZone.size() > 1 || (byZone.size() == 1 && !byZone.containsKey(DeckZone.MAINBOARD));
+        List<String> sections = new ArrayList<>();
+        for (DeckZone zone : EXPORT_ZONE_ORDER) {
+            List<Card> zoneCards = byZone.get(zone);
+            if (CollectionUtils.isEmpty(zoneCards)) {
+                continue;
+            }
+            Map<String, Integer> combinedQty = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            for (Card card : zoneCards) {
+                if (card.getName() == null || card.getName().isBlank()) {
+                    continue;
+                }
+                int qty = card.getQuantity() == null ? 1 : card.getQuantity();
+                combinedQty.merge(card.getName(), qty, Integer::sum);
+            }
+            List<String> lines = new ArrayList<>();
+            if (includeHeaders) {
+                lines.add(formatZoneHeader(zone));
+            }
+            combinedQty.forEach((name, qty) -> lines.add(qty + " " + name));
+            sections.add(String.join("\n", lines));
+        }
+        return String.join("\n\n", sections);
+    }
+
+    private static Comparator<Card> exportCardComparator() {
+        return Comparator
+                .comparing(Card::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(Card::getSet, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(Card::getCollectorNumber, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
     }
 
     private static String formatZoneHeader(DeckZone zone) {
