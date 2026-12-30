@@ -72,6 +72,7 @@ public class DeckBuilderService {
                 card.setChecked(qty > 0 && checkedQty >= qty);
                 card.setCheckedQuantity(checkedQty);
                 card.setProxy(cs.isProxy());
+                card.setFoil(cs.isFoil());
                 card.setQuantity(qty);
                 card.setLocation(cs.getZone());
                 cards.add(card);

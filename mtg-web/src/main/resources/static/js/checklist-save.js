@@ -30,17 +30,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function getCsrfHeaders() {
-        const csrfToken = document.querySelector("meta[name='_csrf']")?.content
-            || document.querySelector("input[name='_csrf']")?.value;
-        const csrfHeader = document.querySelector("meta[name='_csrf_header']")?.content || "X-CSRF-TOKEN";
-        const headers = {"Content-Type": "application/json"};
-        if (csrfToken) {
-            headers[csrfHeader] = csrfToken;
-        }
-        return headers;
-    }
-
     buttons.forEach(btn => {
         btn.addEventListener("click", async () => {
             const deckId = btn.dataset.deckId;
@@ -50,7 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const deckName = btn.dataset.deckName || "deck";
             const cardId = btn.dataset.cardId;
             const cardName = btn.dataset.cardName || "card";
-            const headers = getCsrfHeaders();
+            const headers = MtgUtils.getCsrfHeaders("application/json");
             const query = new URLSearchParams({
                 cardId: cardId,
                 quantity: 1

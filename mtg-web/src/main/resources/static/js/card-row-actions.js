@@ -25,35 +25,107 @@ const CardRowActions = (() => {
             checkedQuantity: parseInt(
                 activeRow.dataset.checkedQuantity || "0",
                 10
-            )
+            ),
+            foil: activeRow.dataset.foil === "true"
         };
+    }
+
+    function parsePrice(raw) {
+        if (raw == null || raw === "") {
+            return null;
+        }
+        const value = Number.parseFloat(raw);
+        return Number.isFinite(value) ? value : null;
+    }
+
+    function resolveEffectivePrice(row) {
+        const isFoil = row.dataset.foil === "true";
+        const normal = parsePrice(row.dataset.priceUsd);
+        const foilPrice = parsePrice(row.dataset.priceFoil);
+        const etched = parsePrice(row.dataset.priceEtched);
+        const available = [normal, foilPrice, etched].filter(p => p !== null);
+        if (available.length === 0) {
+            return null;
+        }
+        if (available.length === 1) {
+            return available[0];
+        }
+        if (isFoil) {
+            return foilPrice ?? etched ?? normal;
+        }
+        return normal ?? foilPrice ?? etched;
+    }
+
+    function formatPrice(price) {
+        return price === null ? "—" : `$${price.toFixed(2)}`;
+    }
+
+    function updateRowFoil(row, foil) {
+        const isFoil = Boolean(foil);
+        row.dataset.foil = String(isFoil);
+        const hiddenFoil = row.querySelector(".foil-hidden");
+        if (hiddenFoil) {
+            hiddenFoil.value = String(isFoil);
+        }
+        const badge = row.querySelector(".foil-badge");
+        if (badge) {
+            badge.classList.toggle("d-none", !isFoil);
+        }
+        const priceEl = row.querySelector(".card-col-price");
+        if (priceEl) {
+            priceEl.textContent = formatPrice(resolveEffectivePrice(row));
+            priceEl.classList.toggle("is-foil", isFoil);
+        }
+    }
+
+    async function toggleFoil(targetRow = null) {
+        const row = targetRow || activeRow;
+        if (!row) {
+            return;
+        }
+        const nextFoil = row.dataset.foil !== "true";
+        const deckId = row.dataset.deckId;
+        const cardId = row.dataset.cardId;
+        const zone = row.dataset.zone;
+
+        updateRowFoil(row, nextFoil);
+        notifyCardRowChanged();
+
+        if (!deckId) {
+            return;
+        }
+
+        try {
+            await post(
+                `/api/v1/decks/${encodeURIComponent(deckId)}/update-foil`,
+                {
+                    cardId,
+                    zone,
+                    foil: nextFoil
+                }
+            );
+            if (typeof ToastManager !== "undefined") {
+                ToastManager.success(nextFoil ? "Marked as foil." : "Removed foil.");
+            }
+        } catch (err) {
+            updateRowFoil(row, !nextFoil);
+            notifyCardRowChanged();
+            if (typeof ToastManager !== "undefined") {
+                ToastManager.error(err.message || "Failed to update foil state.");
+            }
+        }
     }
 
     // --------------------------
     // Helpers
     // --------------------------
 
-    function getCsrfHeaders() {
-        const headers = {"Content-Type": "application/x-www-form-urlencoded"};
-        const token = document.querySelector("meta[name='_csrf']")?.content;
-        const headerName = document.querySelector("meta[name='_csrf_header']")?.content || "X-CSRF-TOKEN";
-        if (token) {
-            headers[headerName] = token;
-        }
-        return headers;
+    function notifyCardRowChanged() {
+        document.dispatchEvent(new CustomEvent("card-row-changed"));
     }
 
-    async function post(url, body) {
-        const response = await fetch(url, {
-            method: "POST",
-            headers: getCsrfHeaders(),
-            body: new URLSearchParams(body)
-        });
-        if (!response.ok) {
-            const text = await response.text().catch(() => "");
-            throw new Error(text || `Request failed: ${response.status}`);
-        }
-        return response;
+    function post(url, body) {
+        return MtgUtils.postForm(url, body);
     }
 
     function updateRowQuantity(row, quantity) {
@@ -86,9 +158,7 @@ const CardRowActions = (() => {
             }
         );
         ctx.row.remove();
-        document.dispatchEvent(
-            new CustomEvent("card-row-changed")
-        );
+        notifyCardRowChanged();
     }
 
     // --------------------------
@@ -106,9 +176,7 @@ const CardRowActions = (() => {
             }
         );
         updateRowQuantity(ctx.row, quantity);
-        document.dispatchEvent(
-            new CustomEvent("card-row-changed")
-        );
+        notifyCardRowChanged();
     }
 
     async function increaseQuantity() {
@@ -129,17 +197,7 @@ const CardRowActions = (() => {
     // --------------------------
 
     function showMoveError(message) {
-        const errorEl = document.getElementById("moveCardError");
-        if (!errorEl) {
-            return;
-        }
-        if (message) {
-            errorEl.textContent = message;
-            errorEl.classList.remove("d-none");
-        } else {
-            errorEl.textContent = "";
-            errorEl.classList.add("d-none");
-        }
+        MtgUtils.setElementError("moveCardError", message);
     }
 
     function openMoveDialog() {
@@ -235,17 +293,7 @@ const CardRowActions = (() => {
     // --------------------------
 
     function showPrintingError(message) {
-        const errorEl = document.getElementById("changePrintingError");
-        if (!errorEl) {
-            return;
-        }
-        if (message) {
-            errorEl.textContent = message;
-            errorEl.classList.remove("d-none");
-        } else {
-            errorEl.textContent = "";
-            errorEl.classList.add("d-none");
-        }
+        MtgUtils.setElementError("changePrintingError", message);
     }
 
     function updatePrintingPreview(printing) {
@@ -490,17 +538,7 @@ const CardRowActions = (() => {
     // --------------------------
 
     function showSplitOwnedError(message) {
-        const errorEl = document.getElementById("splitOwnedError");
-        if (!errorEl) {
-            return;
-        }
-        if (message) {
-            errorEl.textContent = message;
-            errorEl.classList.remove("d-none");
-        } else {
-            errorEl.textContent = "";
-            errorEl.classList.add("d-none");
-        }
+        MtgUtils.setElementError("splitOwnedError", message);
     }
 
     function updateSplitOwnedSummary() {
@@ -557,19 +595,18 @@ const CardRowActions = (() => {
                 proxyInput.value = "false";
             }
             const visual = cb.nextElementSibling;
-            if (visual) {
-                visual.classList.remove("tri-check-none", "tri-check-owned", "tri-check-proxy");
-                visual.classList.add(isFullyOwned ? "tri-check-owned" : "tri-check-none");
+            if (visual && typeof TriStateCheckbox !== "undefined") {
+                TriStateCheckbox.updateVisual(cb, visual);
             }
         }
 
-        const nameCol = row.querySelector(".card-col-name");
+        const metaContainer = row.querySelector(".card-meta-line") || row.querySelector(".card-col-name");
         let badge = row.querySelector(".partial-checked-badge");
         if (checkedQty > 0 && checkedQty < totalQty) {
-            if (!badge && nameCol) {
+            if (!badge && metaContainer) {
                 badge = document.createElement("span");
-                badge.className = "badge bg-info-subtle text-dark border ms-1 partial-checked-badge";
-                nameCol.appendChild(badge);
+                badge.className = "badge bg-info-subtle text-dark border partial-checked-badge";
+                metaContainer.appendChild(badge);
             }
             if (badge) {
                 badge.textContent = `${checkedQty}/${totalQty}`;
@@ -614,7 +651,7 @@ const CardRowActions = (() => {
                 applyRowCheckedQuantity(row, checkedQuantity, totalQty);
             }
             bootstrap.Modal.getInstance(document.getElementById("splitOwnedModal"))?.hide();
-            document.dispatchEvent(new CustomEvent("card-row-changed"));
+            notifyCardRowChanged();
             if (typeof ToastManager !== "undefined") {
                 ToastManager.success(`Updated owned copies (${checkedQuantity}/${totalQty}).`);
             }
@@ -656,6 +693,18 @@ const CardRowActions = (() => {
             return;
         }
 
+        const toggleFoilBtn = event.target.closest(".toggle-foil-btn");
+        if (toggleFoilBtn) {
+            toggleFoil();
+            return;
+        }
+
+        const foilBadge = event.target.closest(".foil-badge");
+        if (foilBadge) {
+            toggleFoil(foilBadge.closest(".card-row"));
+            return;
+        }
+
         const incQtyBtn = event.target.closest(".quantity-increase-btn");
         if (incQtyBtn) {
             increaseQuantity();
@@ -693,6 +742,14 @@ const CardRowActions = (() => {
                 button.addEventListener("shown.bs.popover", () => {
                     activeRow = button.closest(".card-row");
                     setPopoverActive(button);
+                    const popoverId = button.getAttribute("aria-describedby");
+                    const popoverEl = popoverId ? document.getElementById(popoverId) : null;
+                    const foilLabel = popoverEl?.querySelector(".toggle-foil-label");
+                    if (foilLabel) {
+                        foilLabel.textContent = activeRow?.dataset.foil === "true"
+                            ? "Remove Foil"
+                            : "Mark as Foil";
+                    }
                 });
                 button.addEventListener("hidden.bs.popover", () => {
                     setPopoverInactive(button);
@@ -741,7 +798,8 @@ const CardRowActions = (() => {
     }
 
     return {
-        init
+        init,
+        resolveEffectivePrice
     };
 
 })();

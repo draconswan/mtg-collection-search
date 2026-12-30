@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 000-add-foil-column.sql
+      author: dswan
+      dbms: postgresql
+      comment: Add foil column to user_deck_cards for finish tracking and foil pricing
+      changes:
+        - sqlFile:
+            path: db/release-1-0-23/changeset/000-add-foil-column.sql
+            relativeToChangelogFile: false

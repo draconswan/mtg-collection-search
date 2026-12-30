@@ -94,54 +94,71 @@ public class CardProcessingService {
         return line.startsWith("//") || line.startsWith("#");
     }
 
+    private static final Map<String, DeckZone> ZONE_HEADERS = Map.ofEntries(
+            Map.entry("mainboard", DeckZone.MAINBOARD),
+            Map.entry("mb", DeckZone.MAINBOARD),
+            Map.entry("sideboard", DeckZone.SIDEBOARD),
+            Map.entry("sb", DeckZone.SIDEBOARD),
+            Map.entry("commander", DeckZone.COMMAND_ZONE),
+            Map.entry("commander zone", DeckZone.COMMAND_ZONE),
+            Map.entry("cmd", DeckZone.COMMAND_ZONE),
+            Map.entry("companion", DeckZone.COMPANION_ZONE),
+            Map.entry("maybeboard", DeckZone.MAYBE_ZONE),
+            Map.entry("maybe", DeckZone.MAYBE_ZONE)
+    );
+
+    private static final Map<String, DeckZone> ZONE_PREFIXES = Map.of(
+            "mb", DeckZone.MAINBOARD,
+            "sb", DeckZone.SIDEBOARD,
+            "cmd", DeckZone.COMMAND_ZONE,
+            "comp", DeckZone.COMPANION_ZONE,
+            "maybe", DeckZone.MAYBE_ZONE
+    );
+
+    private static final Map<DeckZone, String> ZONE_HEADER_LABELS = Map.of(
+            DeckZone.COMMAND_ZONE, "Commander:",
+            DeckZone.MAINBOARD, "Mainboard:",
+            DeckZone.SIDEBOARD, "Sideboard:",
+            DeckZone.COMPANION_ZONE, "Companion:",
+            DeckZone.MAYBE_ZONE, "Maybeboard:"
+    );
+
+    private static final List<DeckZone> EXPORT_ZONE_ORDER = List.of(
+            DeckZone.COMMAND_ZONE,
+            DeckZone.MAINBOARD,
+            DeckZone.SIDEBOARD,
+            DeckZone.COMPANION_ZONE,
+            DeckZone.MAYBE_ZONE
+    );
+
+    private static final List<DeckZone> MOXFIELD_ZONE_ORDER = List.of(
+            DeckZone.MAINBOARD,
+            DeckZone.COMMAND_ZONE,
+            DeckZone.COMPANION_ZONE,
+            DeckZone.SIDEBOARD,
+            DeckZone.MAYBE_ZONE
+    );
+
     private static Optional<DeckZone> parseZoneHeader(String line) {
         String normalized = line.trim()
                 .replaceFirst(":$", "")
                 .toLowerCase(Locale.ROOT);
-
-        return switch (normalized) {
-            case "mainboard", "mb" -> Optional.of(DeckZone.MAINBOARD);
-
-            case "sideboard", "sb" -> Optional.of(DeckZone.SIDEBOARD);
-
-            case "commander", "commander zone", "cmd" -> Optional.of(DeckZone.COMMAND_ZONE);
-
-            case "companion" -> Optional.of(DeckZone.COMPANION_ZONE);
-
-            case "maybeboard", "maybe" -> Optional.of(DeckZone.MAYBE_ZONE);
-
-            default -> Optional.empty();
-        };
+        return Optional.ofNullable(ZONE_HEADERS.get(normalized));
     }
 
     private static ZonePrefix parseZonePrefix(String line) {
         int colon = line.indexOf(':');
-
         if (colon <= 0) {
             return null;
         }
-
         String prefix = line.substring(0, colon)
                 .trim()
                 .toLowerCase(Locale.ROOT);
-
-        DeckZone zone = switch (prefix) {
-            case "mb" -> DeckZone.MAINBOARD;
-            case "sb" -> DeckZone.SIDEBOARD;
-            case "cmd" -> DeckZone.COMMAND_ZONE;
-            case "comp" -> DeckZone.COMPANION_ZONE;
-            case "maybe" -> DeckZone.MAYBE_ZONE;
-            default -> null;
-        };
-
+        DeckZone zone = ZONE_PREFIXES.get(prefix);
         if (zone == null) {
             return null;
         }
-
-        return new ZonePrefix(
-                zone,
-                line.substring(colon + 1).trim()
-        );
+        return new ZonePrefix(zone, line.substring(colon + 1).trim());
     }
 
     // ------------------------------------------------------------
@@ -153,9 +170,9 @@ public class CardProcessingService {
                 .toList();
     }
 
-    public Object buildChecklist(List<Card> allCards,
-                                 List<String> selectedGameTypes,
-                                 CollectionSortType sortType) {
+    public List<?> buildChecklist(List<Card> allCards,
+                                  List<String> selectedGameTypes,
+                                  CollectionSortType sortType) {
 
         return switch (sortType) {
             case SET -> buildChecklistBySet(allCards, selectedGameTypes);
@@ -253,14 +270,6 @@ public class CardProcessingService {
     // ------------------------------------------------------------
     // 3. Decklist export & builder
     // ------------------------------------------------------------
-    private static final List<DeckZone> EXPORT_ZONE_ORDER = List.of(
-            DeckZone.COMMAND_ZONE,
-            DeckZone.MAINBOARD,
-            DeckZone.SIDEBOARD,
-            DeckZone.COMPANION_ZONE,
-            DeckZone.MAYBE_ZONE
-    );
-
     public record ParsedDecklistResult(List<Card> cards, List<String> cardsNotFound) {
     }
 
@@ -278,53 +287,25 @@ public class CardProcessingService {
 
         return switch (normalizedFormat) {
             case "plain" -> exportPlainText(byZone);
-            case "moxfield" -> exportMoxfield(byZone);
-            default -> exportBulkEdit(byZone);
+            case "moxfield" -> exportZones(byZone, MOXFIELD_ZONE_ORDER, true, true);
+            default -> exportZones(byZone, EXPORT_ZONE_ORDER, false, false);
         };
     }
 
-    private String exportBulkEdit(Map<DeckZone, List<Card>> byZone) {
+    private String exportZones(Map<DeckZone, List<Card>> byZone,
+                               List<DeckZone> zoneOrder,
+                               boolean uppercaseHeaders,
+                               boolean omitMainboardHeader) {
         List<String> sections = new ArrayList<>();
-        for (DeckZone zone : EXPORT_ZONE_ORDER) {
+        for (DeckZone zone : zoneOrder) {
             List<Card> zoneCards = byZone.get(zone);
             if (CollectionUtils.isEmpty(zoneCards)) {
                 continue;
             }
             List<String> lines = new ArrayList<>();
-            lines.add(formatZoneHeader(zone));
-            zoneCards.stream()
-                    .sorted(exportCardComparator())
-                    .map(CardProcessingService::formatExportLine)
-                    .forEach(lines::add);
-            sections.add(String.join("\n", lines));
-        }
-        return String.join("\n\n", sections);
-    }
-
-    private String exportMoxfield(Map<DeckZone, List<Card>> byZone) {
-        List<String> sections = new ArrayList<>();
-        List<DeckZone> moxfieldOrder = List.of(
-                DeckZone.MAINBOARD,
-                DeckZone.COMMAND_ZONE,
-                DeckZone.COMPANION_ZONE,
-                DeckZone.SIDEBOARD,
-                DeckZone.MAYBE_ZONE
-        );
-        for (DeckZone zone : moxfieldOrder) {
-            List<Card> zoneCards = byZone.get(zone);
-            if (CollectionUtils.isEmpty(zoneCards)) {
-                continue;
-            }
-            List<String> lines = new ArrayList<>();
-            if (zone != DeckZone.MAINBOARD) {
-                String header = switch (zone) {
-                    case COMMAND_ZONE -> "COMMANDER:";
-                    case COMPANION_ZONE -> "COMPANION:";
-                    case SIDEBOARD -> "SIDEBOARD:";
-                    case MAYBE_ZONE -> "MAYBEBOARD:";
-                    default -> formatZoneHeader(zone);
-                };
-                lines.add(header);
+            if (!(omitMainboardHeader && zone == DeckZone.MAINBOARD)) {
+                String header = formatZoneHeader(zone);
+                lines.add(uppercaseHeaders ? header.toUpperCase(Locale.ROOT) : header);
             }
             zoneCards.stream()
                     .sorted(exportCardComparator())
@@ -369,13 +350,7 @@ public class CardProcessingService {
     }
 
     private static String formatZoneHeader(DeckZone zone) {
-        return switch (zone) {
-            case COMMAND_ZONE -> "Commander:";
-            case MAINBOARD -> "Mainboard:";
-            case SIDEBOARD -> "Sideboard:";
-            case COMPANION_ZONE -> "Companion:";
-            case MAYBE_ZONE -> "Maybeboard:";
-        };
+        return ZONE_HEADER_LABELS.getOrDefault(zone, "Mainboard:");
     }
 
     private static String formatExportLine(Card card) {

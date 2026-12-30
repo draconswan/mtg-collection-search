@@ -5,27 +5,7 @@
     <th:block th:replace="~{fragments/head :: assets}"></th:block>
     <script src="/js/toast-manager.js" defer></script>
     <script src="/js/mana-symbols.js" defer></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const copyBtn = document.getElementById("copyToClipboardBtn");
-            if (copyBtn) {
-                copyBtn.addEventListener("click", () => {
-                    const rows = document.querySelectorAll("tbody tr");
-                    let output = "";
-
-                    rows.forEach(row => {
-                        const name = row.children[0].innerText.trim();
-                        const count = row.children[1].innerText.trim();
-                        output += `${count} ${name}\n`;
-                    });
-
-                    navigator.clipboard.writeText(output)
-                        .then(() => ToastManager.success("Moxfield list copied to clipboard!"))
-                        .catch(err => ToastManager.error("Failed to copy: " + err));
-                });
-            }
-        });
-    </script>
+    <script src="/js/proxy-audit.js" defer></script>
 </head>
 <body class="has-footer">
 <div th:replace="~{fragments/header :: body}"></div>

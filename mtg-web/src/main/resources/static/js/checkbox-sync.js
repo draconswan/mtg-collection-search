@@ -35,7 +35,7 @@ function initCheckboxSync() {
             if (!row) return;
 
             const safeName = CSS.escape(name);
-            const owned = row.querySelector('input.owned[data-name="${safeName}"]');
+            const owned = row.querySelector(`input.owned[data-name="${safeName}"]`);
             if (box.checked && owned) {
                 owned.checked = false;
             }

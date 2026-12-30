@@ -5,39 +5,7 @@
     <th:block th:replace="~{fragments/head :: assets}"></th:block>
     <script src="/js/mana-symbols.js" defer></script>
     <script src="/js/card-preview.js" defer></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            document.querySelectorAll(".add-card-btn").forEach(btn => {
-                btn.addEventListener("click", async () => {
-                    const deckId = btn.dataset.deckId;
-                    const cardId = btn.dataset.cardId;
-                    const zone = btn.dataset.zone;
-                    const csrfToken = document.querySelector("meta[name='_csrf']")?.content
-                        || document.querySelector("input[name='_csrf']")?.value;
-                    const csrfHeader = document.querySelector("meta[name='_csrf_header']")?.content || "X-CSRF-TOKEN";
-                    const query = new URLSearchParams({
-                        cardId: cardId,
-                        zone: zone,
-                        quantity: 1
-                    });
-                    const headers = {"Content-Type": "application/json"};
-                    if (csrfToken) {
-                        headers[csrfHeader] = csrfToken;
-                    }
-                    try {
-                        await fetch(`/api/v1/decks/${encodeURIComponent(deckId)}/update-checked-existing?` + query.toString(), {
-                            method: "POST",
-                            headers
-                        });
-                        const params = new URLSearchParams(window.location.search);
-                        window.location.href = `/user/decks/all-missing?${params.toString()}`;
-                    } catch (err) {
-                        console.error("Update failed", err);
-                    }
-                });
-            });
-        });
-    </script>
+    <script src="/js/all-missing-checklist.js" defer></script>
 </head>
 <body>
 <div th:replace="~{fragments/header :: body}"></div>
@@ -56,9 +24,9 @@
                     <a class="page-link"
                        th:href="@{/user/decks/all-missing(
                                    page=${page - 1},
-                                   size=${size},
+                                   numSets=${numSets},
                                    deckIds=${deckIds},
-                                   types=${types}
+                                   type=${types}
                                )}">
                         Previous
                     </a>
@@ -68,9 +36,9 @@
                     <a class="page-link"
                        th:href="@{/user/decks/all-missing(
                                    page=0,
-                                   size=${size},
+                                   numSets=${numSets},
                                    deckIds=${deckIds},
-                                   types=${types}
+                                   type=${types}
                                )}">
                         1
                     </a>
@@ -88,9 +56,9 @@
                        th:text="${i + 1}"
                        th:href="@{/user/decks/all-missing(
                                    page=${i},
-                                   size=${size},
+                                   numSets=${numSets},
                                    deckIds=${deckIds},
-                                   types=${types}
+                                   type=${types}
                                )}">
                     </a>
                 </li>
@@ -105,9 +73,9 @@
                        th:text="${totalPages}"
                        th:href="@{/user/decks/all-missing(
                                    page=${totalPages - 1},
-                                   size=${size},
+                                   numSets=${numSets},
                                    deckIds=${deckIds},
-                                   types=${types}
+                                   type=${types}
                                )}">
                     </a>
                 </li>
@@ -116,9 +84,9 @@
                     <a class="page-link"
                        th:href="@{/user/decks/all-missing(
                                    page=${page + 1},
-                                   size=${size},
+                                   numSets=${numSets},
                                    deckIds=${deckIds},
-                                   types=${types}
+                                   type=${types}
                                )}">
                         Next
                     </a>

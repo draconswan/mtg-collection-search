@@ -144,6 +144,7 @@
                                             style="width: auto;">
                                         <option value="cmc">Mana Value</option>
                                         <option value="name">Name</option>
+                                        <option value="price-asc">Price (Low → High)</option>
                                     </select>
                                 </div>
                             </div>
@@ -232,6 +233,7 @@
         <h6 class="text-muted mb-0">
             <span id="totalQuantity" th:text="'Total cards: ' + ${deckView.totalQuantity}"></span>
             <span id="proxyCount" th:text="'(' + ${deckView.totalProxies} + ' proxies)'"></span>
+            <span id="totalPrice" class="ms-2"></span>
         </h6>
         <button id="sendUncheckedBtn" type="button" class="btn btn-outline-primary">
             Send Unchecked Cards to Checklist

@@ -9,5 +9,6 @@ public class CardStateForm {
     private boolean checked;
     private Integer checkedQuantity;
     private boolean proxy;
+    private boolean foil;
     private String zone;
 }

@@ -100,6 +100,7 @@ const TriStateCheckbox = (() => {
 
     return {
         init,
+        updateVisual,
         checkAll,
         uncheckAll,
         proxyAll

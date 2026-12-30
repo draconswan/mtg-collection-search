@@ -1,15 +1,9 @@
 const DeckChecklist = (() => {
 
-    function getQuantity(row) {
-        return parseInt(
-            row.dataset.quantity || "0",
-            10
-        );
-    }
-
     function updateTotals() {
         let total = 0;
         let proxyCount = 0;
+        let totalPrice = 0;
         const typeTotals = {};
         document.querySelectorAll(".card-row")
             .forEach(row => {
@@ -20,6 +14,12 @@ const DeckChecklist = (() => {
                 const cb = row.querySelector(".tri-check");
                 if (cb && cb.dataset.proxy === "true") {
                     proxyCount += qty;
+                }
+                if (typeof CardRowActions !== "undefined" && CardRowActions.resolveEffectivePrice) {
+                    const unitPrice = CardRowActions.resolveEffectivePrice(row);
+                    if (unitPrice !== null) {
+                        totalPrice += unitPrice * qty;
+                    }
                 }
             });
         Object.entries(typeTotals)
@@ -37,10 +37,15 @@ const DeckChecklist = (() => {
         if (proxyEl) {
             proxyEl.textContent = proxyCount > 0 ? `(${proxyCount} proxied)` : "";
         }
+
+        const priceEl = document.getElementById("totalPrice");
+        if (priceEl) {
+            priceEl.textContent = totalPrice > 0 ? `Est. $${totalPrice.toFixed(2)}` : "";
+        }
     }
 
-    function sendUncheckedCards() {
-        const unchecked = Array.from(
+    function collectUncheckedLines() {
+        return Array.from(
             document.querySelectorAll('#saveDeckForm .tri-check')
         )
             .filter(cb => cb.dataset.checked !== "true")
@@ -52,13 +57,17 @@ const DeckChecklist = (() => {
                 if (remaining <= 0) {
                     return null;
                 }
-                const name = row.querySelector('.card-link').textContent;
-                return `${remaining} ${name}`;
+                const name = row.querySelector('.card-link')?.textContent;
+                return name ? `${remaining} ${name}` : null;
             })
             .filter(Boolean);
+    }
+
+    function sendUncheckedCards() {
+        const unchecked = collectUncheckedLines();
 
         if (unchecked.length === 0) {
-            alert("There are no unchecked cards to send.");
+            ToastManager.info("There are no unchecked cards to send.");
             return;
         }
 
@@ -67,31 +76,19 @@ const DeckChecklist = (() => {
     }
 
     function copyUncheckedCards() {
-        const unchecked = Array.from(
-            document.querySelectorAll('#saveDeckForm .tri-check')
-        )
-            .filter(cb => cb.dataset.checked !== "true")
-            .map(cb => {
-                const label = document.querySelector(`label[for="${cb.id}"]`);
-                return `${label.dataset.quantity} ${label.dataset.name}`;
-            });
+        const unchecked = collectUncheckedLines();
 
         if (unchecked.length === 0) {
             ToastManager.error("No unchecked cards to copy.");
             return;
         }
 
-        navigator.clipboard.writeText(unchecked.join("\n"))
-            .then(() => ToastManager.success("Unchecked cards copied to clipboard."))
-            .catch(() => ToastManager.error("Could not copy to clipboard."));
+        MtgUtils.copyToClipboard(unchecked.join("\n"), "Unchecked cards copied to clipboard.");
     }
 
     function init() {
         updateTotals();
-        document.addEventListener(
-            "card-row-changed",
-            updateTotals
-        );
+        document.addEventListener("card-row-changed", updateTotals);
         document.getElementById("sendUncheckedBtn")
             ?.addEventListener("click", sendUncheckedCards);
 

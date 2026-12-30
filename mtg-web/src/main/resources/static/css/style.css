@@ -84,8 +84,8 @@ body.no-header {
     align-items: flex-start;
     width: 100%;
     min-height: 30px;
-    padding: 2px 0;
-    gap: 0.5rem;
+    padding: 3px 0;
+    gap: 0.4rem;
     break-inside: avoid;
 }
 
@@ -98,6 +98,36 @@ body.no-header {
     display: flex;
     align-items: center;
     flex-shrink: 0;
+}
+
+.card-meta-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 1px;
+    line-height: 1.2;
+}
+
+.card-col-price {
+    font-size: 0.78rem;
+    color: #6c757d;
+    white-space: nowrap;
+}
+
+.card-col-price.is-foil {
+    color: #8a5a00;
+    font-weight: 600;
+}
+
+.foil-badge {
+    cursor: pointer;
+    background: linear-gradient(135deg, #fff3cd, #e0c3fc, #cce5ff);
+    color: #3d2c5e;
+    border: 1px solid #c9a0dc;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 0.15em 0.45em;
 }
 
 .card-col-qty {
@@ -127,14 +157,25 @@ body.no-header {
     max-width: none;
 }
 
+.card-col-cost .color-col img {
+    width: 18px;
+    height: 18px;
+    margin-right: 1px !important;
+}
+
 .card-col-set {
-    min-width: 22px;
+    width: 20px;
+    min-width: 20px;
     justify-content: center;
     text-align: center;
 }
 
 .card-col-set > img {
-    max-height: 24px;
+    max-width: 18px;
+    max-height: 18px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
     display: block;
 }
 

@@ -15,14 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const cache = new Map();
 
     function showError(msg) {
-        if (!errorEl) return;
-        if (msg) {
-            errorEl.textContent = msg;
-            errorEl.classList.remove("d-none");
-        } else {
-            errorEl.textContent = "";
-            errorEl.classList.add("d-none");
-        }
+        MtgUtils.setElementError("exportDeckError", msg);
     }
 
     async function loadExport(format) {
@@ -70,9 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
             ToastManager.error("Nothing to copy.");
             return;
         }
-        navigator.clipboard.writeText(text)
-            .then(() => ToastManager.success("Decklist copied to clipboard."))
-            .catch(() => ToastManager.error("Could not copy to clipboard."));
+        MtgUtils.copyToClipboard(text, "Decklist copied to clipboard.");
     });
 
     downloadBtn?.addEventListener("click", () => {

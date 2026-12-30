@@ -12,6 +12,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -66,11 +67,21 @@ public class Card {
     @Transient
     private boolean proxy = false;
     @Transient
+    private boolean foil = false;
+    @Transient
     private String location = "mainboard";
     @Transient
     private String castingCostAndIdentity;
     @Transient
     private Integer convertedManaCost;
+
+    public BigDecimal getEffectiveUnitPrice() {
+        return prices == null ? null : prices.resolvePrice(foil);
+    }
+
+    public String getEffectivePriceDisplay() {
+        return prices == null ? null : prices.resolvePriceFormatted(foil);
+    }
 
     public String getDisplayName() {
         if (!lang.equals("en")) {

@@ -68,3 +68,6 @@ databaseChangeLog:
   - include:
       file: db/release-1-0-22/db.changelog-1-0-22.yaml
       relativeToChangelogFile: false
+  - include:
+      file: db/release-1-0-23/db.changelog-1-0-23.yaml
+      relativeToChangelogFile: false

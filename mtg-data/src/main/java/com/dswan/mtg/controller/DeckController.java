@@ -225,6 +225,20 @@ public class DeckController {
         return ResponseEntity.ok(success);
     }
 
+    @PostMapping("/{deckId}/update-foil")
+    @ResponseBody
+    public ResponseEntity<Boolean> updateCardFoil(@PathVariable UUID deckId,
+                                                  @RequestParam UUID cardId,
+                                                  @RequestParam String zone,
+                                                  @RequestParam Boolean foil,
+                                                  @AuthenticationPrincipal UserDetailsDto details) {
+        if (!isOwnedByCurrentUser(deckId, details)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(false);
+        }
+        Boolean success = deckService.updateDeckCardFoil(deckId, cardId, zone, foil);
+        return ResponseEntity.ok(success);
+    }
+
     @PostMapping("/{deckId}/update-zone")
     public ResponseEntity<?> updateZone(@PathVariable String deckId,
                                         @RequestParam String cardId,

@@ -367,6 +367,28 @@ public class DeckService {
     }
 
     @Transactional
+    public boolean updateDeckCardFoil(UUID deckId, UUID cardId, String zone, Boolean foil) {
+        try {
+            deckRepository.findById(deckId)
+                    .orElseThrow(() -> new RuntimeException(String.format(DECK_WITH_ID_NOT_FOUND, deckId)));
+            cardRepository.findById(cardId)
+                    .orElseThrow(() -> new RuntimeException(String.format(CARD_WITH_ID_NOT_FOUND, cardId)));
+            DeckCardId deckCardId = new DeckCardId();
+            deckCardId.setDeckId(deckId);
+            deckCardId.setCardId(cardId);
+            deckCardId.setLocation(DeckZone.fromString(zone).name().toLowerCase());
+            DeckCardEntity deckCardEntity = deckCardRepository.findById(deckCardId)
+                    .orElseThrow(() -> new RuntimeException(String.format("Card with id %s not found in deck with id %s", cardId, deckId)));
+            deckCardEntity.setFoil(Boolean.TRUE.equals(foil));
+            deckCardRepository.save(deckCardEntity);
+            return true;
+        } catch (Exception ex) {
+            log.warn("Failed to update foil state for card {} in deck {}", cardId, deckId, ex);
+            return false;
+        }
+    }
+
+    @Transactional
     public boolean moveCard(String deckId, String cardId, int quantity, String currentZoneRaw, String targetZoneRaw) {
         try {
             UUID deckUUID = UUID.fromString(deckId);
@@ -412,6 +434,7 @@ public class DeckService {
                 newEntry.setQuantity(quantity);
                 newEntry.setChecked(source.getChecked());
                 newEntry.setProxy(source.getProxy());
+                newEntry.setFoil(source.getFoil());
                 deckCardRepository.save(newEntry);
             }
             // Remove original if empty
@@ -466,6 +489,7 @@ public class DeckService {
         boolean sourceCheckedNonProxy = Boolean.TRUE.equals(source.getChecked()) && !Boolean.TRUE.equals(source.getProxy());
         boolean sourceChecked = Boolean.TRUE.equals(source.getChecked());
         boolean sourceProxy = Boolean.TRUE.equals(source.getProxy());
+        boolean sourceFoil = Boolean.TRUE.equals(source.getFoil());
 
         int remaining = currentQty - quantity;
         if (remaining == 0) {
@@ -506,6 +530,7 @@ public class DeckService {
             newEntry.setQuantity(quantity);
             newEntry.setChecked(sourceChecked);
             newEntry.setProxy(sourceProxy);
+            newEntry.setFoil(sourceFoil);
             deckCardRepository.save(newEntry);
             if (sourceCheckedNonProxy) {
                 var targetCollection = getOrCreateCollection(deck.getUserEntity(), targetCard);

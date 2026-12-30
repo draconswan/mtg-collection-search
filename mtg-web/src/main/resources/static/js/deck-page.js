@@ -3,32 +3,32 @@ function sortRows(sortType) {
 
         const rows = [...group.querySelectorAll('.card-row')];
 
+        const byName = (a, b) => a.dataset.cardName.localeCompare(
+            b.dataset.cardName,
+            undefined,
+            {sensitivity: 'base'}
+        );
+
         rows.sort((a, b) => {
-
-            switch (sortType) {
-
-                case 'cmc':
-                    const cmcA = Number(a.dataset.cmc || 0);
-                    const cmcB = Number(b.dataset.cmc || 0);
-
-                    if (cmcA !== cmcB) {
-                        return cmcA - cmcB;
-                    }
-
-                    return a.dataset.cardName.localeCompare(
-                        b.dataset.cardName,
-                        undefined,
-                        { sensitivity: 'base' }
-                    );
-
-                case 'name':
-                default:
-                    return a.dataset.cardName.localeCompare(
-                        b.dataset.cardName,
-                        undefined,
-                        {sensitivity: 'base'}
-                    );
+            if (sortType === 'cmc') {
+                const cmcDiff = Number(a.dataset.cmc || 0) - Number(b.dataset.cmc || 0);
+                if (cmcDiff !== 0) {
+                    return cmcDiff;
+                }
+            } else if (sortType === 'price-asc') {
+                const priceA = CardRowActions.resolveEffectivePrice(a);
+                const priceB = CardRowActions.resolveEffectivePrice(b);
+                if (priceA === null && priceB !== null) {
+                    return 1;
+                }
+                if (priceA !== null && priceB === null) {
+                    return -1;
+                }
+                if (priceA !== null && priceB !== null && priceA !== priceB) {
+                    return priceA - priceB;
+                }
             }
+            return byName(a, b);
         });
 
         rows.forEach(row => group.appendChild(row));

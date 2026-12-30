@@ -3,7 +3,6 @@ package com.dswan.mtg.client;
 import com.dswan.mtg.domain.cards.Card;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -18,25 +17,13 @@ public class CardApiClient {
     private final MtgDataClientSupport support;
 
     public List<Card> findAllPrintingsForName(String name) {
-        List<Card> result = support.client().get()
-                .uri(support.buildUri("/api/v1/cards/printings", Map.of("name", List.of(name))))
-                .headers(support::applyForwardedAuthHeaders)
-                .retrieve()
-                .body(CARD_LIST_TYPE);
-        return result == null ? List.of() : result;
+        return support.getList("/api/v1/cards/printings", Map.of("name", List.of(name)), CARD_LIST_TYPE);
     }
 
     public List<Card> findAllPrintingsForNames(List<String> names) {
         if (names == null || names.isEmpty()) {
             return List.of();
         }
-        List<Card> result = support.client().post()
-                .uri(support.buildUri("/api/v1/cards/printings/batch"))
-                .headers(support::applyForwardedAuthHeaders)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(names)
-                .retrieve()
-                .body(CARD_LIST_TYPE);
-        return result == null ? List.of() : result;
+        return support.postJsonForList("/api/v1/cards/printings/batch", names, CARD_LIST_TYPE);
     }
 }

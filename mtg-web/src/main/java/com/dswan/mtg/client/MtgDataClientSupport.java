@@ -2,6 +2,7 @@ package com.dswan.mtg.client;
 
 import com.dswan.mtg.config.MTGProperties;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
@@ -32,8 +33,89 @@ public class MtgDataClientSupport {
                 .build();
     }
 
-    public RestClient client() {
-        return restClient;
+    public <T> T get(String path, Class<T> responseType) {
+        return restClient.get()
+                .uri(buildUri(path))
+                .headers(this::applyForwardedAuthHeaders)
+                .retrieve()
+                .body(responseType);
+    }
+
+    public <T> T get(String path, Map<String, List<String>> queryParams, Class<T> responseType) {
+        return restClient.get()
+                .uri(buildUri(path, queryParams))
+                .headers(this::applyForwardedAuthHeaders)
+                .retrieve()
+                .body(responseType);
+    }
+
+    public <T> List<T> getList(String path, ParameterizedTypeReference<List<T>> responseType) {
+        List<T> result = restClient.get()
+                .uri(buildUri(path))
+                .headers(this::applyForwardedAuthHeaders)
+                .retrieve()
+                .body(responseType);
+        return result == null ? List.of() : result;
+    }
+
+    public <T> List<T> getList(String path,
+                               Map<String, List<String>> queryParams,
+                               ParameterizedTypeReference<List<T>> responseType) {
+        List<T> result = restClient.get()
+                .uri(buildUri(path, queryParams))
+                .headers(this::applyForwardedAuthHeaders)
+                .retrieve()
+                .body(responseType);
+        return result == null ? List.of() : result;
+    }
+
+    public <T> T postJson(String path, Object body, Class<T> responseType) {
+        return restClient.post()
+                .uri(buildUri(path))
+                .headers(this::applyForwardedAuthHeaders)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(responseType);
+    }
+
+    public <T> List<T> postJsonForList(String path,
+                                       Object body,
+                                       ParameterizedTypeReference<List<T>> responseType) {
+        List<T> result = restClient.post()
+                .uri(buildUri(path))
+                .headers(this::applyForwardedAuthHeaders)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(responseType);
+        return result == null ? List.of() : result;
+    }
+
+    public void postJson(String path, Object body) {
+        restClient.post()
+                .uri(buildUri(path))
+                .headers(this::applyForwardedAuthHeaders)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    public void post(String path) {
+        restClient.post()
+                .uri(buildUri(path))
+                .headers(this::applyForwardedAuthHeaders)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    public void delete(String path) {
+        restClient.delete()
+                .uri(buildUri(path))
+                .headers(this::applyForwardedAuthHeaders)
+                .retrieve()
+                .toBodilessEntity();
     }
 
     public URI buildUri(String path) {
@@ -47,12 +129,12 @@ public class MtgDataClientSupport {
             if (entry.getValue() == null) {
                 continue;
             }
-            String encodedKey = encodeQueryComponent(entry.getKey());
+            String encodedKey = encodeComponent(entry.getKey());
             for (String value : entry.getValue()) {
                 if (value == null) {
                     continue;
                 }
-                pairs.add(encodedKey + "=" + encodeQueryComponent(value));
+                pairs.add(encodedKey + "=" + encodeComponent(value));
             }
         }
         if (!pairs.isEmpty()) {
@@ -100,11 +182,7 @@ public class MtgDataClientSupport {
         return (attrs instanceof ServletRequestAttributes servletAttrs) ? servletAttrs.getRequest() : null;
     }
 
-    public static String encodePathSegment(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
-    }
-
-    private static String encodeQueryComponent(String value) {
+    public static String encodeComponent(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 }

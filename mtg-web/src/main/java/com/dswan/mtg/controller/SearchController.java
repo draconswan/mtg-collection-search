@@ -5,6 +5,7 @@ import com.dswan.mtg.domain.ParsedCardLine;
 import com.dswan.mtg.domain.cards.*;
 import com.dswan.mtg.dto.UserDetailsDto;
 import com.dswan.mtg.service.CardProcessingService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -14,16 +15,12 @@ import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
 @Controller
+@RequiredArgsConstructor
 @Slf4j
 @RequestMapping("/search")
 public class SearchController {
     private final CardProcessingService cardProcessingService;
     private final DeckApiClient deckApiClient;
-
-    public SearchController(CardProcessingService cardProcessingService, DeckApiClient deckApiClient) {
-        this.cardProcessingService = cardProcessingService;
-        this.deckApiClient = deckApiClient;
-    }
 
     @GetMapping("/input")
     public String showInputForm(Model model) {

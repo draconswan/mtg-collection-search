@@ -32,4 +32,7 @@ public class DeckCardEntity {
 
     @Column(nullable = false)
     private Boolean proxy = false;
+
+    @Column(nullable = false)
+    private Boolean foil = false;
 }

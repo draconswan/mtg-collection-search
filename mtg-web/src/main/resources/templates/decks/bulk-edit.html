@@ -4,51 +4,7 @@
     <title th:text="'Bulk Edit — ' + ${deckName}">Bulk Edit Decklist</title>
     <th:block th:replace="~{fragments/head :: assets}"></th:block>
     <script src="/js/toast-manager.js" defer></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const textarea = document.getElementById("rawDecklist");
-            const original = document.getElementById("originalDecklistData");
-            const countBadge = document.getElementById("parsedCardCount");
-            const copyBtn = document.getElementById("copyDecklistBtn");
-            const resetBtn = document.getElementById("resetDecklistBtn");
-
-            const zoneHeaderRegex = /^(mainboard|mb|sideboard|sb|commander|commander zone|cmd|companion|maybeboard|maybe):?$/i;
-
-            function updateCardCount() {
-                if (!textarea || !countBadge) {
-                    return;
-                }
-                let total = 0;
-                for (const rawLine of textarea.value.split("\n")) {
-                    const line = rawLine.trim();
-                    if (!line || line.startsWith("//") || line.startsWith("#") || zoneHeaderRegex.test(line)) {
-                        continue;
-                    }
-                    const withoutPrefix = line.replace(/^(mb|sb|cmd|comp|maybe):\s*/i, "");
-                    const match = withoutPrefix.match(/^(\d+)[xX]?\s+/);
-                    total += match ? parseInt(match[1], 10) : 1;
-                }
-                countBadge.textContent = `${total} card${total === 1 ? "" : "s"}`;
-            }
-
-            copyBtn?.addEventListener("click", () => {
-                navigator.clipboard.writeText(textarea.value)
-                    .then(() => ToastManager.success("Decklist copied to clipboard."))
-                    .catch(() => ToastManager.error("Could not copy to clipboard."));
-            });
-
-            resetBtn?.addEventListener("click", () => {
-                if (original) {
-                    textarea.value = original.value;
-                    updateCardCount();
-                    ToastManager.info("Restored current saved decklist.");
-                }
-            });
-
-            textarea?.addEventListener("input", updateCardCount);
-            updateCardCount();
-        });
-    </script>
+    <script src="/js/bulk-edit.js" defer></script>
 </head>
 <body>
 <div th:replace="~{fragments/header :: body}"></div>

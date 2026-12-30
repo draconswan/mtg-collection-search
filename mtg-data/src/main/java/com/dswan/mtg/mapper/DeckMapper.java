@@ -44,6 +44,7 @@ public class DeckMapper {
                         card.setChecked(Boolean.TRUE.equals(dc.getChecked()) || (qty > 0 && checkedQty >= qty));
                         card.setCheckedQuantity(checkedQty);
                         card.setProxy(dc.getProxy());
+                        card.setFoil(Boolean.TRUE.equals(dc.getFoil()));
                         card.setLocation(dc.getId().getLocation());
                         return card;
                     })
@@ -90,6 +91,7 @@ public class DeckMapper {
                             copy.setChecked(c.isChecked());
                             copy.setCheckedQuantity(resolveCheckedQuantity(c));
                             copy.setProxy(c.isProxy());
+                            copy.setFoil(c.isFoil());
                             copy.setLocation(normalizeZone(c.getLocation()));
                             return copy;
                         },
@@ -98,6 +100,7 @@ public class DeckMapper {
                             int combinedChecked = resolveCheckedQuantity(a) + resolveCheckedQuantity(b);
                             a.setCheckedQuantity(Math.min(combinedChecked, a.getQuantity()));
                             a.setChecked(a.getQuantity() > 0 && a.getCheckedQuantity() >= a.getQuantity());
+                            a.setFoil(a.isFoil() || b.isFoil());
                             return a;
                         }
                 ));
@@ -122,6 +125,7 @@ public class DeckMapper {
                                 e.setCheckedQuantity(checkedQty);
                                 e.setChecked(card.getQuantity() > 0 && checkedQty >= card.getQuantity());
                                 e.setProxy(card.isProxy());
+                                e.setFoil(card.isFoil());
                             },
                             () -> {
                                 DeckCardEntity newCard = new DeckCardEntity();
@@ -139,6 +143,7 @@ public class DeckMapper {
                                 newCard.setCheckedQuantity(checkedQty);
                                 newCard.setChecked(card.getQuantity() > 0 && checkedQty >= card.getQuantity());
                                 newCard.setProxy(card.isProxy());
+                                newCard.setFoil(card.isFoil());
 
                                 entity.getCards().add(newCard);
                             }

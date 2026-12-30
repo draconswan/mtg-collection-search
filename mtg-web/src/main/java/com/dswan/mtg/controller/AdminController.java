@@ -1,7 +1,6 @@
 package com.dswan.mtg.controller;
 
 import com.dswan.mtg.client.UserApiClient;
-import com.dswan.mtg.config.MTGProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,12 +16,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AdminController {
 
     private final UserApiClient userApiClient;
-    private final MTGProperties mtgProperties;
 
     @GetMapping("/users")
     public String userList(Model model) {
         model.addAttribute("users", userApiClient.listUsers());
-        model.addAttribute("apiRefreshEndpoint", mtgProperties.api().refreshEndpoint());
         return "admin/admin-panel";
     }
 

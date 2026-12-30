@@ -10,7 +10,7 @@ import com.dswan.mtg.dto.MissingCardsPageResponse;
 import com.dswan.mtg.dto.UserDetailsDto;
 import com.dswan.mtg.util.DeckColorComparator;
 import com.dswan.mtg.util.DeckTypeComparator;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Controller
-@AllArgsConstructor
+@RequiredArgsConstructor
 @RequestMapping("/user")
 public class UserController {
     private final DeckApiClient deckApiClient;
@@ -67,7 +67,6 @@ public class UserController {
         model.addAttribute("overview", collectionOverview);
         model.addAttribute("userId", details.getUser().getId());
         model.addAttribute("pageTitle", details.getUsername() + "'s Collection");
-        model.addAttribute("deckFormats", DeckFormats.FORMATS);
         return "user/collection";
     }
 

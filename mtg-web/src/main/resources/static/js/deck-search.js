@@ -115,26 +115,19 @@ const DeckSearch = (() => {
             return;
         }
 
-        const headers = {"Content-Type": "application/x-www-form-urlencoded"};
-        const csrfToken = document.querySelector("meta[name='_csrf']")?.content;
-        const csrfHeader = document.querySelector("meta[name='_csrf_header']")?.content || "X-CSRF-TOKEN";
-        if (csrfToken) {
-            headers[csrfHeader] = csrfToken;
-        }
-
-        const response = await fetch(`/api/v1/decks/${encodeURIComponent(deckId)}/add-card`, {
-                method: "POST",
-                headers,
-                body: `cardId=${encodeURIComponent(selectedCardId)}&zone=mainboard`
-            }
-        );
-
-        if (response.ok) {
+        try {
+            await MtgUtils.postForm(
+                `/api/v1/decks/${encodeURIComponent(deckId)}/add-card`,
+                {
+                    cardId: selectedCardId,
+                    zone: "mainboard"
+                }
+            );
             if (msg) {
                 msg.textContent = "Card added! Reloading…";
             }
             setTimeout(() => location.reload(), 600);
-        } else {
+        } catch {
             if (msg) {
                 msg.textContent = "Failed to add card.";
             }

@@ -12,6 +12,10 @@
          th:data-quantity="${cardEntry.quantity}"
          th:data-checked-quantity="${cardEntry.card.checkedQuantity != null ? cardEntry.card.checkedQuantity : (cardEntry.card.checked ? cardEntry.quantity : 0)}"
          th:data-proxy="${cardEntry.card.proxy}"
+         th:data-foil="${cardEntry.card.foil}"
+         th:data-price-usd="${cardEntry.card.prices != null ? cardEntry.card.prices.usd : ''}"
+         th:data-price-foil="${cardEntry.card.prices != null ? cardEntry.card.prices.usd_foil : ''}"
+         th:data-price-etched="${cardEntry.card.prices != null ? cardEntry.card.prices.usd_etched : ''}"
          th:data-cmc="${cardEntry.card.convertedManaCost}"
          th:data-color="${cardEntry.card.color}">
         <!-- Checkbox -->
@@ -55,9 +59,19 @@
                class="card-link"
                th:attr="data-img-url=${cardEntry.card.imageUris.normal}">
             </a>
-            <span class="badge bg-info-subtle text-dark border ms-1 partial-checked-badge"
-                  th:if="${cardEntry.card.checkedQuantity != null and cardEntry.card.checkedQuantity > 0 and cardEntry.card.checkedQuantity < cardEntry.quantity}"
-                  th:text="${cardEntry.card.checkedQuantity + '/' + cardEntry.quantity}"></span>
+            <div class="card-meta-line">
+                <span class="card-col-price"
+                      th:classappend="${cardEntry.card.foil} ? ' is-foil'"
+                      th:text="${cardEntry.card.effectivePriceDisplay != null ? cardEntry.card.effectivePriceDisplay : '—'}"></span>
+                <span class="badge foil-badge"
+                      th:classappend="${!cardEntry.card.foil} ? ' d-none'"
+                      title="Foil printing (click to toggle)">
+                    <i class="bi bi-stars"></i> Foil
+                </span>
+                <span class="badge bg-info-subtle text-dark border partial-checked-badge"
+                      th:if="${cardEntry.card.checkedQuantity != null and cardEntry.card.checkedQuantity > 0 and cardEntry.card.checkedQuantity < cardEntry.quantity}"
+                      th:text="${cardEntry.card.checkedQuantity + '/' + cardEntry.quantity}"></span>
+            </div>
         </div>
         <div class="card-col-cost"
              th:if="${showManaCost}">
@@ -88,6 +102,10 @@
         <input type="hidden"
                th:name="cards[__${cardEntry.index}__].quantity"
                th:value="${cardEntry.quantity}"/>
+        <input type="hidden"
+               class="foil-hidden"
+               th:name="cards[__${cardEntry.index}__].foil"
+               th:value="${cardEntry.card.foil}"/>
         <input type="hidden"
                th:name="cards[__${cardEntry.index}__].zone"
                th:value="${cardEntry.card.location}"/>
@@ -138,6 +156,11 @@
                 <div class="col-12">
                     <button class="btn btn-sm btn-outline-secondary w-100 change-printing-open-btn">
                         <i class="bi bi-images"></i> Change Printing
+                    </button>
+                </div>
+                <div class="col-12">
+                    <button class="btn btn-sm btn-outline-warning w-100 toggle-foil-btn">
+                        <i class="bi bi-stars"></i> <span class="toggle-foil-label">Mark as Foil</span>
                     </button>
                 </div>
                 <div class="col-12">
