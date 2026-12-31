@@ -7,6 +7,7 @@ import com.dswan.mtg.util.CardColorComparator;
 import com.dswan.mtg.util.DeckProcessingUtil;
 import lombok.Data;
 
+import java.text.Normalizer;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -28,6 +29,7 @@ public class DeckViewModel {
     private Map<String, List<String>> deckFormats;
     private List<String> cardsNotFound;
     private List<String> deckColors = List.of();
+    private String edhrecUrl;
 
     public String getDeckColorsCode() {
         if (deckColors == null || deckColors.isEmpty()) {
@@ -63,6 +65,7 @@ public class DeckViewModel {
         DeckViewModel vm = createBaseViewModel(deck.getId(), deck.getName(), format, zones, form, List.of());
         vm.setPreviewCard(findPreviewCard(zones));
         vm.setDeckColors(resolveColorRestrictions(deck, format));
+        vm.setEdhrecUrl(resolveEdhrecUrl(deck, format));
         return vm;
     }
 
@@ -143,6 +146,40 @@ public class DeckViewModel {
         }
         List<String> colors = deck.getDeckColors();
         return colors == null ? List.of() : colors;
+    }
+
+    static String resolveEdhrecUrl(Deck deck, DeckFormat format) {
+        if (deck == null || format == null
+                || !format.hasColorIdentityRestriction()
+                || format.hasSignatureSpell
+                || deck.getCards() == null) {
+            return null;
+        }
+        List<String> commanderSlugs = deck.getCards().stream()
+                .filter(c -> DeckZone.fromString(c.getLocation()) == DeckZone.COMMAND_ZONE)
+                .map(Card::getName)
+                .map(DeckViewModel::toEdhrecSlug)
+                .filter(Objects::nonNull)
+                .sorted()
+                .toList();
+        if (commanderSlugs.isEmpty()) {
+            return null;
+        }
+        return "https://edhrec.com/commanders/" + String.join("-", commanderSlugs);
+    }
+
+    static String toEdhrecSlug(String cardName) {
+        if (cardName == null || cardName.isBlank()) {
+            return null;
+        }
+        String frontFace = cardName.split("\\s*//\\s*", 2)[0];
+        String normalized = Normalizer.normalize(frontFace, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("['’‘\"“”]", "")
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        return normalized.isEmpty() ? null : normalized;
     }
 
     private static String findPreviewCard(List<DeckZoneGroup> zones) {
